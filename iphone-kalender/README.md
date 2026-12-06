@@ -35,3 +35,9 @@ nächsten Termine aus den iPhone-Kalendern. Tage mit Terminen haben farbige Punk
 Einrichtung: in Scriptable als neues Skript **Monatskalender** speichern, **einmal in der
 App mit ▶︎ starten und Kalenderzugriff erlauben**, dann im Kurzbefehl bei „Run Script“
 statt *Jahreskalender* **Monatskalender** wählen. Kalender ausblenden: `AUSGEBLENDET`.
+
+# Jahreskalender „Aurora“
+
+`Jahreskalender-Aurora.js`: Jahresübersicht im Aurora-Design, Tage mit Terminen als farbiger Punkt.
+
+![Mockup](mockup-jahr-aurora.png)
