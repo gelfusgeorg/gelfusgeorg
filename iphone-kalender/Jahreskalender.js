@@ -126,5 +126,6 @@ text(`noch ${left} Tage`, bx, by - 50, bw, 40, C.accent, F.foot, "right");
 
 const img = ctx.getImage();
 if (config.runsInApp) QuickLook.present(img);
-Script.setShortcutOutput(img);
+// Bild als Base64-Text übergeben (Kurzbefehle nimmt Bilder von Scriptable nicht direkt an)
+Script.setShortcutOutput(Data.fromPNG(img).toBase64String());
 Script.complete();

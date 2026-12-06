@@ -12,7 +12,8 @@ blauer Kreis, vergangene Tage gedimmt, Wochenenden rot, unten Jahresfortschritts
 2. In Scriptable `+` → Inhalt von `Jahreskalender.js` einfügen → Name: **Jahreskalender**.
 3. **Kurzbefehle**-App → neuer Kurzbefehl „Kalender-Wallpaper“:
    1. *Scriptable → Run Script* → Script: **Jahreskalender** (Run In App: aus)
-   2. *Hintergrundbild festlegen* → Eingabe: Ergebnis aus Schritt 1 →
+   2. *Base64-Kodierung* → **Decodieren**
+   3. *Hintergrundbild festlegen* → Eingabe: Ergebnis aus Schritt 2 →
       Hintergrund: **Sperrbildschirm** → Pfeil aufklappen: **Vorschau anzeigen aus**, **Bild zuschneiden/Motiv aus**.
 4. **Automation** → *Tageszeit* → **00:01, Täglich** → *Sofort ausführen* → Kurzbefehl „Kalender-Wallpaper“.
 
