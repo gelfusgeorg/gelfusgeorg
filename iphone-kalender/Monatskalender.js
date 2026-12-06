@@ -9,7 +9,8 @@ const ZOOM = 1.14;                      // Ausgleich iOS-Vergrößerung (wie Jah
 const W = 1206, H = 2622;
 const TOP = 640, BOTTOM = 2030, SIDE = 26;
 const TAGE_VORAUS = 14;                 // Termine für die nächsten X Tage
-const MAX_TERMINE = 6;
+const SPALTEN = 2;                      // Terminliste: 1 oder 2 Spalten
+const MAX_TERMINE = 6 * SPALTEN;         // 6 Termine pro Spalte
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"]; // Kalender ignorieren (Namen)
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
@@ -160,22 +161,27 @@ const upcoming = events
   .sort((a, b) => a.startDate - b.startDate)
   .slice(0, MAX_TERMINE);
 
-const listY = c2y + 100, evH = (c2h - 120) / MAX_TERMINE;
+const listY = c2y + 100, perCol = Math.ceil(MAX_TERMINE / SPALTEN);
+const evH = (c2h - 120) / perCol, colW = (cardW - 88) / SPALTEN;
+const fT = SPALTEN > 1 ? Font.semiboldRoundedSystemFont(S(29)) : F.evT;
+const fS = SPALTEN > 1 ? Font.mediumRoundedSystemFont(S(23)) : F.evS;
 if (upcoming.length === 0) {
   text(`Keine Termine in den nächsten ${TAGE_VORAUS} Tagen`, cardX, listY + 120, cardW, 50, C.dim, F.evS, "center");
 } else {
   upcoming.forEach((e, i) => {
-    const y = listY + i * evH;
+    const y = listY + (i % perCol) * evH, x0 = cardX + 44 + Math.floor(i / perCol) * colW;
     const col = e.calendar.color.hex ? "#" + e.calendar.color.hex.replace("#", "") : C.accent;
-    roundRect(cardX + 44, y + 10, 10, evH - 28, 5, col);
+    roundRect(x0, y + 10, 10, evH - 28, 5, col);
     const s = e.startDate;
     const tag = sameDay(s, today) ? "Heute"
               : sameDay(s, new Date(today.getTime() + 864e5)) ? "Morgen"
+              : SPALTEN > 1 ? `${WT[(s.getDay() + 6) % 7]} ${s.getDate()}.`
               : `${WT[(s.getDay() + 6) % 7]}, ${s.getDate()}. ${MONATE[s.getMonth()].slice(0, 3)}`;
     const zeit = e.isAllDay ? "ganztägig"
                : `${pad(s.getHours())}:${pad(s.getMinutes())}–${pad(e.endDate.getHours())}:${pad(e.endDate.getMinutes())}`;
-    text(cut(e.title || "Termin", 34), cardX + 76, y + 4, cardW - 120, 46, C.text, F.evT);
-    text(`${tag} · ${zeit}`, cardX + 76, y + 50, cardW - 120, 36, sameDay(s, today) ? C.accent : C.dim, F.evS);
+    const tw = colW - 50;
+    text(cut(e.title || "Termin", SPALTEN > 1 ? 19 : 34), x0 + 32, y + 6, tw, 46, C.text, fT);
+    text(`${tag} · ${zeit}`, x0 + 32, y + 50, tw, 36, sameDay(s, today) ? C.accent : C.dim, fS);
   });
 }
 
