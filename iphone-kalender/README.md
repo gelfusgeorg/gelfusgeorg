@@ -1,8 +1,8 @@
 # Jahreskalender-Wallpaper (iPhone 16 Pro)
 
-Erzeugt täglich ein Sperrbildschirm-Bild (1206 × 2622 px) mit Jahresübersicht.
-Heute = blauer Kreis, vergangene Tage hell, kommende gedimmt, Wochenenden rot,
-unten „noch X Tage · Y % übrig“.
+Erzeugt täglich ein Sperrbildschirm-Bild (1206 × 2622 px) mit Jahresübersicht
+im modernen Karten-Design: aktueller Monat blau hervorgehoben, heute = leuchtender
+blauer Kreis, vergangene Tage gedimmt, Wochenenden rot, unten Jahresfortschrittsbalken.
 
 ![Vorschau](vorschau.png)
 
