@@ -22,3 +22,16 @@ Fertig – das Bild aktualisiert sich jede Nacht automatisch.
 Tipp: Bei „Hintergrundbild festlegen“ ggf. vorher ein eigenes Sperrbildschirm-Profil
 mit diesem Bild anlegen und dieses im Kurzbefehl auswählen.
 Farben/Abstände oben im Skript unter „Einstellungen“ anpassbar.
+
+---
+
+# Alternative: Monatskalender „Aurora“ mit Terminen
+
+`Monatskalender.js` zeigt nur den aktuellen Monat (Farbverlauf, Glas-Karten) plus die
+nächsten Termine aus den iPhone-Kalendern. Tage mit Terminen haben farbige Punkte.
+
+![Mockup](mockup-monat.png)
+
+Einrichtung: in Scriptable als neues Skript **Monatskalender** speichern, **einmal in der
+App mit ▶︎ starten und Kalenderzugriff erlauben**, dann im Kurzbefehl bei „Run Script“
+statt *Jahreskalender* **Monatskalender** wählen. Kalender ausblenden: `AUSGEBLENDET`.
