@@ -9,6 +9,7 @@ const ZOOM = 1.14;                      // Ausgleich iOS-Vergrößerung (wie Jah
 const W = 1206, H = 2622;
 const TOP = 640, BOTTOM = 2030, SIDE = 26;
 const TAGE_VORAUS = 14;                 // Termine für die nächsten X Tage
+const LAUFENDE_AUSBLENDEN = true;       // Termine, die vor heute begonnen haben, nicht auflisten
 const SPALTEN = 2;                      // Terminliste: 1 oder 2 Spalten
 const MAX_TERMINE = 6 * SPALTEN;         // 6 Termine pro Spalte
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"]; // Kalender ignorieren (Namen)
@@ -158,6 +159,7 @@ text(`KW ${kw(today)}`, cardX + 44, c2y + 34, cardW - 88, 44, C.dim, F.kw, "righ
 const limit = new Date(today.getTime() + (TAGE_VORAUS + 1) * 864e5);
 const upcoming = events
   .filter(e => e.endDate > now && e.startDate < limit)
+  .filter(e => !LAUFENDE_AUSBLENDEN || e.startDate >= today)
   .sort((a, b) => a.startDate - b.startDate)
   .slice(0, MAX_TERMINE);
 
