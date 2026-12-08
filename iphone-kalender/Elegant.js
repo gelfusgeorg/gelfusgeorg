@@ -9,7 +9,7 @@ const SCALE = 2;                        // doppelte Auflösung = scharf
 const W = 1206, H = 2622;
 const TOP = 650, BOTTOM = 2030, SIDE = 70;
 const TAGE_VORAUS = 7;                  // Termine der nächsten X Tage
-const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"];
+const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
 const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht listen

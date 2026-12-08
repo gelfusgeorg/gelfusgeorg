@@ -12,7 +12,7 @@ const TAGE_VORAUS = 14;                 // Termine für die nächsten X Tage
 const LAUFENDE_AUSBLENDEN = true;       // Termine, die vor heute begonnen haben, nicht auflisten
 const SPALTEN = 2;                      // Terminliste: 1 oder 2 Spalten
 const MAX_TERMINE = 6 * SPALTEN;         // 6 Termine pro Spalte
-const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"]; // Kalender ignorieren (Namen)
+const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"]; // Kalender ignorieren (Namen)
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> NUR diese Kalender zeigen (leer = alle)
 const BEVORZUGT = ["Privat"];           // Termine dieser Kalender kommen zuerst in die Liste
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",

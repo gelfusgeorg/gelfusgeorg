@@ -20,7 +20,7 @@ const FOOT_W = 500;                     // Breite des Balkens
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["M", "D", "M", "D", "F", "S", "S"];
-const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"]; // Kalender ignorieren
+const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"]; // Kalender ignorieren
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> NUR diese Kalender (leer = alle)
 const BEVORZUGT = ["Privat"];           // Farbe dieses Kalenders hat Vorrang beim Punkt
 const TERMIN_PUNKTE = true;             // Tage mit Terminen markieren
