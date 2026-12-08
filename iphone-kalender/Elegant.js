@@ -13,6 +13,7 @@ const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
 const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht listen
+const GRUPPIERUNG = "kalender";         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
@@ -118,42 +119,68 @@ for (let d = 1; d <= days; d++) {
 const gridEnd = gy + rows * rowH + 18;
 hline(SIDE, gridEnd, innerW, C.line);
 
-// Termine, nach Tag gruppiert
+// Termine – gruppiert nach Kalender oder nach Tag
 const limit = new Date(today.getTime() + (TAGE_VORAUS + 1) * 864e5);
 let list = events
   .filter(e => e.endDate > now && e.startDate < limit)
   .filter(e => !LAUFENDE_AUSBLENDEN || e.startDate >= today);
 
+const byCal = GRUPPIERUNG === "kalender";
+const groupKey = e => byCal ? e.calendar.title : e.startDate.toDateString();
+const calColor = e => "#" + String(e.calendar.color.hex).replace("#", "");
 const headH = 52, itemH = 54;
 const space = BOTTOM - (gridEnd + 30);
-// Wie viele passen? (grob: Kopfzeilen + Einträge) – bevorzugte zuerst
+// Auswahl: bevorzugte zuerst, nur so viele wie Platz haben
 list.sort((a, b) => (prio(b) - prio(a)) || (a.startDate - b.startDate));
 let chosen = [];
 for (const e of list) {
   const trial = chosen.concat([e]);
-  const dayCount = new Set(trial.map(x => x.startDate.toDateString())).size;
-  if (dayCount * headH + trial.length * itemH > space) continue;
+  const groups = new Set(trial.map(groupKey)).size;
+  if (groups * headH + trial.length * itemH > space) continue;
   chosen = trial;
 }
-chosen.sort((a, b) => a.startDate - b.startDate);
+// Reihenfolge: nach Kalender (bevorzugte zuerst, dann frühester Termin) bzw. nach Datum
+const firstOf = {};
+chosen.forEach(e => { const k = groupKey(e); if (!firstOf[k] || e.startDate < firstOf[k]) firstOf[k] = e.startDate; });
+chosen.sort((a, b) => byCal
+  ? (prio(b) - prio(a)) || (firstOf[groupKey(a)] - firstOf[groupKey(b)]) ||
+    groupKey(a).localeCompare(groupKey(b)) || (a.startDate - b.startDate)
+  : a.startDate - b.startDate);
+
+function dayLabel(s, lang) {
+  if (sameDay(s, today)) return lang ? "HEUTE" : "Heute";
+  if (sameDay(s, new Date(today.getTime() + 864e5))) return lang ? "MORGEN" : "Morgen";
+  return lang ? `${WTL[(s.getDay() + 6) % 7].toUpperCase()}, ${s.getDate()}. ${MONATE[s.getMonth()].toUpperCase()}`
+              : `${WT[(s.getDay() + 6) % 7].charAt(0)}${WT[(s.getDay() + 6) % 7].charAt(1).toLowerCase()} ${s.getDate()}.`;
+}
 
 let y = gridEnd + 30;
 if (chosen.length === 0) {
   text("Keine Termine", SIDE, y + 20, innerW, 44, C.soft, F.time, "center");
 } else {
-  let lastDay = "";
+  let last = "";
   for (const e of chosen) {
-    const s = e.startDate, key = s.toDateString();
-    if (key !== lastDay) {
-      const label = sameDay(s, today) ? "HEUTE"
-        : sameDay(s, new Date(today.getTime() + 864e5)) ? "MORGEN"
-        : `${WTL[(s.getDay() + 6) % 7].toUpperCase()}, ${s.getDate()}. ${MONATE[s.getMonth()].toUpperCase()}`;
-      text(label, SIDE, y + 14, innerW, 30, sameDay(s, today) ? C.gold : C.soft, F.head);
-      y += headH; lastDay = key;
+    const s = e.startDate, key = groupKey(e);
+    if (key !== last) {
+      if (byCal) {
+        circle(SIDE + 7, y + 27, 12, calColor(e));
+        text(key.toUpperCase(), SIDE + 26, y + 14, innerW - 26, 30, C.soft, F.head);
+      } else {
+        text(dayLabel(s, true), SIDE, y + 14, innerW, 30, sameDay(s, today) ? C.gold : C.soft, F.head);
+      }
+      y += headH; last = key;
     }
-    const zeit = e.isAllDay ? "ganztags" : `${pad(s.getHours())}:${pad(s.getMinutes())}`;
-    text(zeit, SIDE, y + 6, 150, 40, C.soft, F.time);
-    text(cut(e.title || "Termin", 40), SIDE + 160, y + 5, innerW - 160, 42, C.text, F.title);
+    const uhr = e.isAllDay ? "ganztags" : `${pad(s.getHours())}:${pad(s.getMinutes())}`;
+    if (byCal) {
+      const isT = sameDay(s, today);
+      text(dayLabel(s, false), SIDE, y + 6, 130, 40, isT ? C.gold : C.soft, F.time);
+      text(uhr, SIDE + 130, y + 6, 140, 40, C.soft, F.time);
+      text(cut(e.title || "Termin", 32), SIDE + 296, y + 5, innerW - 296, 42, C.text, F.title);
+    } else {
+      circle(SIDE + 154, y + 27, 8, calColor(e));
+      text(uhr, SIDE, y + 6, 140, 40, C.soft, F.time);
+      text(cut(e.title || "Termin", 38), SIDE + 172, y + 5, innerW - 172, 42, C.text, F.title);
+    }
     y += itemH;
   }
 }
