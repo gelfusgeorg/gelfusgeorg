@@ -34,6 +34,8 @@ const C = {
   holiday:"#e3836f",                    // Feiertage
 };
 // -----------------------------------
+// Namensabgleich: Teil des Namens reicht, Groß-/Kleinschreibung egal
+const passt = (liste, name) => liste.some(n => String(name).toLowerCase().includes(n.toLowerCase()));
 
 const now = new Date();
 const Y = now.getFullYear(), M = now.getMonth();
@@ -41,7 +43,7 @@ const today = new Date(Y, M, now.getDate());
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const pad = n => String(n).padStart(2, "0");
 const cut = (s, n) => s.length > n ? s.slice(0, n - 1).trim() + "…" : s;
-const prio = e => BEVORZUGT.includes(e.calendar.title) ? 1 : 0;
+const prio = e => passt(BEVORZUGT, e.calendar.title) ? 1 : 0;
 
 // --- Feiertage Deutschland ---
 function feiertage(j) {
@@ -77,8 +79,8 @@ let events = [];
 try {
   const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (TAGE_VORAUS + 1) * 864e5));
   events = (await CalendarEvent.between(new Date(Y, M, 1), to))
-    .filter(e => !AUSGEBLENDET.includes(e.calendar.title))
-    .filter(e => NUR_KALENDER.length === 0 || NUR_KALENDER.includes(e.calendar.title));
+    .filter(e => !passt(AUSGEBLENDET, e.calendar.title))
+    .filter(e => NUR_KALENDER.length === 0 || passt(NUR_KALENDER, e.calendar.title));
 } catch (e) { events = []; }
 
 // --- Zeichnen ---

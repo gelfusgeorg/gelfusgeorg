@@ -31,6 +31,8 @@ const C = {
   todayTx: "#1a1030",
 };
 // -----------------------------------
+// Namensabgleich: Teil des Namens reicht, Groß-/Kleinschreibung egal
+const passt = (liste, name) => liste.some(n => String(name).toLowerCase().includes(n.toLowerCase()));
 
 const now = new Date();
 const Y = now.getFullYear(), M = now.getMonth();
@@ -42,11 +44,11 @@ try {
   const from = new Date(Y, M, 1);
   const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (TAGE_VORAUS + 1) * 864e5));
   events = (await CalendarEvent.between(from, to))
-    .filter(e => !AUSGEBLENDET.includes(e.calendar.title))
-    .filter(e => NUR_KALENDER.length === 0 || NUR_KALENDER.includes(e.calendar.title));
+    .filter(e => !passt(AUSGEBLENDET, e.calendar.title))
+    .filter(e => NUR_KALENDER.length === 0 || passt(NUR_KALENDER, e.calendar.title));
 } catch (e) { events = []; }
 
-const prio = e => BEVORZUGT.includes(e.calendar.title) ? 1 : 0;
+const prio = e => passt(BEVORZUGT, e.calendar.title) ? 1 : 0;
 
 const ctx = new DrawContext();
 // SCHÄRFE: Bild wird in doppelter Auflösung gezeichnet, damit es nach dem

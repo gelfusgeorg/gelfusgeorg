@@ -44,6 +44,8 @@ const C = {
   footer:     "#b9b6d4",
 };
 // -----------------------------------
+// Namensabgleich: Teil des Namens reicht, Groß-/Kleinschreibung egal
+const passt = (liste, name) => liste.some(n => String(name).toLowerCase().includes(n.toLowerCase()));
 
 const now = new Date();
 const Y = now.getFullYear();
@@ -82,10 +84,10 @@ if (TERMIN_PUNKTE) {
   try {
     const evs = await CalendarEvent.between(new Date(Y, 0, 1), new Date(Y + 1, 0, 1));
     for (const e of evs) {
-      if (AUSGEBLENDET.includes(e.calendar.title)) continue;
-      if (NUR_KALENDER.length && !NUR_KALENDER.includes(e.calendar.title)) continue;
+      if (passt(AUSGEBLENDET, e.calendar.title)) continue;
+      if (NUR_KALENDER.length && !passt(NUR_KALENDER, e.calendar.title)) continue;
       const d = e.startDate, k = d.getMonth() * 100 + d.getDate();
-      if (!evDays[k] || BEVORZUGT.includes(e.calendar.title))
+      if (!evDays[k] || passt(BEVORZUGT, e.calendar.title))
         evDays[k] = "#" + String(e.calendar.color.hex).replace("#", "");
     }
   } catch (e) {}
