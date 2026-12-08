@@ -13,7 +13,11 @@ const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
 const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht listen
-const GRUPPIERUNG = "kalender";         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
+const BUNDESLAND = "";                  // z. B. "BY", "BW", "NW", "HE" … für regionale Feiertage ("" = nur bundesweite)
+const FEIERTAGE_IN_LISTE = true;        // Feiertage zusätzlich in der Terminliste zeigen
+const WOCHENENDE_BAND = true;           // Wochenend-Spalten dezent hinterlegen
+const GRUPPIERUNG = "kalender";
+const SPALTEN = 2;                      // Terminliste 1- oder 2-spaltig         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
@@ -25,6 +29,9 @@ const C = {
   dim:    "#4a4844",
   line:   "#2a2927",
   gold:   "#d8b98a",
+  weekend:"#cdb48f",                    // Wochenende (Zahlen)
+  band:   "#141312",                    // Wochenend-Hintergrund
+  holiday:"#e3836f",                    // Feiertage
 };
 // -----------------------------------
 
@@ -35,6 +42,35 @@ const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() ==
 const pad = n => String(n).padStart(2, "0");
 const cut = (s, n) => s.length > n ? s.slice(0, n - 1).trim() + "…" : s;
 const prio = e => BEVORZUGT.includes(e.calendar.title) ? 1 : 0;
+
+// --- Feiertage Deutschland ---
+function feiertage(j) {
+  const a = j % 19, b = Math.floor(j / 100), c = j % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const ostern = new Date(j, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  const o = n => new Date(j, ostern.getMonth(), ostern.getDate() + n);
+  const L = (...l) => l.includes(BUNDESLAND);
+  const list = [
+    [new Date(j, 0, 1), "Neujahr"], [o(-2), "Karfreitag"], [o(1), "Ostermontag"],
+    [new Date(j, 4, 1), "Tag der Arbeit"], [o(39), "Christi Himmelfahrt"], [o(50), "Pfingstmontag"],
+    [new Date(j, 9, 3), "Tag der Deutschen Einheit"],
+    [new Date(j, 11, 25), "1. Weihnachtstag"], [new Date(j, 11, 26), "2. Weihnachtstag"],
+  ];
+  if (L("BW", "BY", "ST")) list.push([new Date(j, 0, 6), "Heilige Drei Könige"]);
+  if (L("BE", "MV")) list.push([new Date(j, 2, 8), "Frauentag"]);
+  if (L("BB")) list.push([o(0), "Ostersonntag"], [o(49), "Pfingstsonntag"]);
+  if (L("BW", "BY", "HE", "NW", "RP", "SL")) list.push([o(60), "Fronleichnam"]);
+  if (L("SL", "BY")) list.push([new Date(j, 7, 15), "Mariä Himmelfahrt"]);
+  if (L("TH")) list.push([new Date(j, 8, 20), "Weltkindertag"]);
+  if (L("BB", "MV", "SN", "ST", "TH", "HB", "HH", "NI", "SH")) list.push([new Date(j, 9, 31), "Reformationstag"]);
+  if (L("BW", "BY", "NW", "RP", "SL")) list.push([new Date(j, 10, 1), "Allerheiligen"]);
+  if (L("SN")) { const bb = new Date(j, 10, 22); while (bb.getDay() !== 3) bb.setDate(bb.getDate() - 1); list.push([bb, "Buß- und Bettag"]); }
+  return list.map(([date, name]) => ({ date, name }));
+}
+const FT = feiertage(Y).concat(feiertage(Y + 1));
+const feiertag = d => FT.find(f => sameDay(f.date, d));
 
 // --- Termine ---
 let events = [];
@@ -58,9 +94,9 @@ function R(x, y, w, h) {
   return SR(W / 2 + (x - W / 2) / ZOOM, H / 2 + (y - H / 2) / ZOOM, w / ZOOM, h / ZOOM);
 }
 const S = s => s / ZOOM * SCALE;
-function text(str, x, y, w, h, color, font, align) {
+function text(str, x, y, w, h, color, font, align, alpha) {
   ctx.setFont(font);
-  ctx.setTextColor(new Color(color));
+  ctx.setTextColor(new Color(color, alpha === undefined ? 1 : alpha));
   if (align === "right") ctx.setTextAlignedRight();
   else if (align === "center") ctx.setTextAlignedCenter();
   else ctx.setTextAlignedLeft();
@@ -100,20 +136,30 @@ hline(SIDE, TOP + 126, innerW, C.line);
 // Raster
 const cellW = innerW / 7;
 const wdY = TOP + 150;
-WT.forEach((t, i) => text(t, SIDE + i * cellW, wdY, cellW, 30, i >= 5 ? C.gold : C.soft, F.wd, "center"));
 const first = (new Date(Y, M, 1).getDay() + 6) % 7;
 const days = new Date(Y, M + 1, 0).getDate();
 const rows = Math.ceil((first + days) / 7);
 const gy = wdY + 46, rowH = 68;
+if (WOCHENENDE_BAND) {
+  for (const c of [5, 6]) {
+    const p = new Path();
+    p.addRoundedRect(R(SIDE + c * cellW + 6, wdY - 10, cellW - 12, rows * rowH + 60), S(22), S(22));
+    ctx.addPath(p); ctx.setFillColor(new Color(C.band)); ctx.fillPath();
+  }
+}
+WT.forEach((t, i) => text(t, SIDE + i * cellW, wdY, cellW, 30, i >= 5 ? C.gold : C.soft, F.wd, "center"));
 for (let d = 1; d <= days; d++) {
   const idx = first + d - 1, col = idx % 7, row = Math.floor(idx / 7);
   const cx = SIDE + col * cellW + cellW / 2, cy = gy + row * rowH + rowH / 2;
   const date = new Date(Y, M, d);
   const isToday = sameDay(date, today), past = date < today;
-  if (isToday) ring(cx, cy - 2, 60, C.gold, 2);
-  text(String(d), cx - cellW / 2, cy - 24, cellW, 46,
-       isToday ? C.gold : past ? C.dim : C.text, isToday ? F.dayT : F.day, "center");
-  if (!past && !isToday && events.some(e => sameDay(e.startDate, date)))
+  const ft = feiertag(date), we = col >= 5;
+  if (isToday) ring(cx, cy - 2, 60, ft ? C.holiday : C.gold, 2);
+  let col2 = ft ? C.holiday : we ? C.weekend : C.text;
+  if (isToday) col2 = ft ? C.holiday : C.gold;
+  text(String(d), cx - cellW / 2, cy - 24, cellW, 46, col2, isToday || ft ? F.dayT : F.day, "center", past && !isToday ? 0.35 : 1);
+  if (ft && !past) { ctx.setFillColor(new Color(C.holiday)); ctx.fillRect(R(cx - 14, cy + 24, 28, 2)); }
+  if (!past && !isToday && !ft && events.some(e => sameDay(e.startDate, date)))
     circle(cx, cy + 26, 5, C.gold);
 }
 const gridEnd = gy + rows * rowH + 18;
@@ -121,67 +167,92 @@ hline(SIDE, gridEnd, innerW, C.line);
 
 // Termine – gruppiert nach Kalender oder nach Tag
 const limit = new Date(today.getTime() + (TAGE_VORAUS + 1) * 864e5);
-let list = events
+const ftEvents = FEIERTAGE_IN_LISTE ? FT.map(f => ({
+  title: f.name, startDate: f.date, endDate: new Date(f.date.getTime() + 864e5), isAllDay: true,
+  calendar: { title: "Feiertage", color: { hex: C.holiday } } })) : [];
+let list = events.concat(ftEvents)
   .filter(e => e.endDate > now && e.startDate < limit)
   .filter(e => !LAUFENDE_AUSBLENDEN || e.startDate >= today);
 
 const byCal = GRUPPIERUNG === "kalender";
 const groupKey = e => byCal ? e.calendar.title : e.startDate.toDateString();
 const calColor = e => "#" + String(e.calendar.color.hex).replace("#", "");
-const headH = 52, itemH = 54;
-const space = BOTTOM - (gridEnd + 30);
-// Auswahl: bevorzugte zuerst, nur so viele wie Platz haben
+const two = SPALTEN === 2;
+const headH = 50, itemH = two ? 74 : 54;
+const listTop = gridEnd + 28, space = BOTTOM - listTop;
+const colGap = 40, colW = two ? (innerW - colGap) / 2 : innerW;
+
+function dayLabel(s, big) {
+  if (sameDay(s, today)) return big ? "HEUTE" : "Heute";
+  if (sameDay(s, new Date(today.getTime() + 864e5))) return big ? "MORGEN" : "Morgen";
+  const w = WT[(s.getDay() + 6) % 7];
+  return big ? `${WTL[(s.getDay() + 6) % 7].toUpperCase()}, ${s.getDate()}. ${MONATE[s.getMonth()].toUpperCase()}`
+             : `${w.charAt(0)}${w.charAt(1).toLowerCase()} ${s.getDate()}.`;
+}
+function order(arr) {
+  const firstOf = {};
+  arr.forEach(e => { const k = groupKey(e); if (!firstOf[k] || e.startDate < firstOf[k]) firstOf[k] = e.startDate; });
+  return arr.slice().sort((a, b) => byCal
+    ? (prio(b) - prio(a)) || (firstOf[groupKey(a)] - firstOf[groupKey(b)]) ||
+      groupKey(a).localeCompare(groupKey(b)) || (a.startDate - b.startDate)
+    : a.startDate - b.startDate);
+}
+// Layout: Gruppen fließen von Spalte 1 in Spalte 2 (Überschrift wird wiederholt)
+function layout(arr, lim = space) {
+  const out = []; let col = 0, y = 0, last = null;
+  for (const e of order(arr)) {
+    const k = groupKey(e), needHead = k !== last || y === 0;
+    const need = (needHead ? headH : 0) + itemH;
+    if (y + need > lim) {
+      if (!two || col === 1) return null;
+      col = 1; y = 0;
+    }
+    if (k !== last || y === 0) { out.push({ head: true, e, col, y }); y += headH; last = k; }
+    out.push({ head: false, e, col, y }); y += itemH;
+  }
+  return out;
+}
+// Auswahl: bevorzugte zuerst, so viele wie passen
 list.sort((a, b) => (prio(b) - prio(a)) || (a.startDate - b.startDate));
 let chosen = [];
-for (const e of list) {
-  const trial = chosen.concat([e]);
-  const groups = new Set(trial.map(groupKey)).size;
-  if (groups * headH + trial.length * itemH > space) continue;
-  chosen = trial;
-}
-// Reihenfolge: nach Kalender (bevorzugte zuerst, dann frühester Termin) bzw. nach Datum
-const firstOf = {};
-chosen.forEach(e => { const k = groupKey(e); if (!firstOf[k] || e.startDate < firstOf[k]) firstOf[k] = e.startDate; });
-chosen.sort((a, b) => byCal
-  ? (prio(b) - prio(a)) || (firstOf[groupKey(a)] - firstOf[groupKey(b)]) ||
-    groupKey(a).localeCompare(groupKey(b)) || (a.startDate - b.startDate)
-  : a.startDate - b.startDate);
+for (const e of list) if (layout(chosen.concat([e]))) chosen.push(e);
+// Spalten ausbalancieren: kleinste Höhe suchen, bei der alles passt
+let items = layout(chosen) || [];
+if (two) for (let lim = 100; lim <= space; lim += 10) { const t = layout(chosen, lim); if (t) { items = t; break; } }
 
-function dayLabel(s, lang) {
-  if (sameDay(s, today)) return lang ? "HEUTE" : "Heute";
-  if (sameDay(s, new Date(today.getTime() + 864e5))) return lang ? "MORGEN" : "Morgen";
-  return lang ? `${WTL[(s.getDay() + 6) % 7].toUpperCase()}, ${s.getDate()}. ${MONATE[s.getMonth()].toUpperCase()}`
-              : `${WT[(s.getDay() + 6) % 7].charAt(0)}${WT[(s.getDay() + 6) % 7].charAt(1).toLowerCase()} ${s.getDate()}.`;
-}
-
-let y = gridEnd + 30;
-if (chosen.length === 0) {
-  text("Keine Termine", SIDE, y + 20, innerW, 44, C.soft, F.time, "center");
+if (items.length === 0) {
+  text("Keine Termine", SIDE, listTop + 20, innerW, 44, C.soft, F.time, "center");
 } else {
-  let last = "";
-  for (const e of chosen) {
-    const s = e.startDate, key = groupKey(e);
-    if (key !== last) {
+  const fT = two ? Font.regularSystemFont(S(28)) : F.title;
+  const fS = two ? Font.lightSystemFont(S(23)) : F.time;
+  for (const it of items) {
+    const x = SIDE + it.col * (colW + colGap), y = listTop + it.y, e = it.e, s = e.startDate;
+    if (it.head) {
       if (byCal) {
-        circle(SIDE + 7, y + 27, 12, calColor(e));
-        text(key.toUpperCase(), SIDE + 26, y + 14, innerW - 26, 30, C.soft, F.head);
+        circle(x + 7, y + 25, 12, calColor(e));
+        text(groupKey(e).toUpperCase(), x + 26, y + 12, colW - 26, 30, C.soft, F.head);
       } else {
-        text(dayLabel(s, true), SIDE, y + 14, innerW, 30, sameDay(s, today) ? C.gold : C.soft, F.head);
+        text(dayLabel(s, true), x, y + 12, colW, 30, sameDay(s, today) ? C.gold : C.soft, F.head);
       }
-      y += headH; last = key;
+      continue;
     }
     const uhr = e.isAllDay ? "ganztags" : `${pad(s.getHours())}:${pad(s.getMinutes())}`;
-    if (byCal) {
-      const isT = sameDay(s, today);
-      text(dayLabel(s, false), SIDE, y + 6, 130, 40, isT ? C.gold : C.soft, F.time);
-      text(uhr, SIDE + 130, y + 6, 140, 40, C.soft, F.time);
-      text(cut(e.title || "Termin", 32), SIDE + 296, y + 5, innerW - 296, 42, C.text, F.title);
+    const isT = sameDay(s, today);
+    if (two) {
+      if (!byCal) circle(x + 6, y + 24, 8, calColor(e));
+      const tx = byCal ? x : x + 20;
+      text(cut(e.title || "Termin", 28), tx, y + 4, colW - (tx - x), 40, C.text, fT);
+      text(byCal ? `${dayLabel(s, false)} · ${uhr}` : uhr, tx, y + 40, colW - (tx - x), 32,
+           isT ? C.gold : C.soft, fS);
+    } else if (byCal) {
+      text(dayLabel(s, false), x, y + 6, 130, 40, isT ? C.gold : C.soft, F.time);
+      text(uhr, x + 130, y + 6, 160, 40, C.soft, F.time);
+      text(cut(e.title || "Termin", 32), x + 296, y + 5, colW - 296, 42, C.text, F.title);
     } else {
-      circle(SIDE + 154, y + 27, 8, calColor(e));
-      text(uhr, SIDE, y + 6, 140, 40, C.soft, F.time);
-      text(cut(e.title || "Termin", 38), SIDE + 172, y + 5, innerW - 172, 42, C.text, F.title);
+      circle(x + 154, y + 27, 8, calColor(e));
+      text(uhr, x, y + 6, 140, 40, C.soft, F.time);
+      text(cut(e.title || "Termin", 38), x + 172, y + 5, colW - 172, 42, C.text, F.title);
     }
-    y += itemH;
   }
 }
 
