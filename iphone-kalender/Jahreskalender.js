@@ -44,17 +44,21 @@ const today = new Date(Y, now.getMonth(), now.getDate());
 const curM = today.getMonth();
 
 const ctx = new DrawContext();
-ctx.size = new Size(W, H);
+// SCHÄRFE: Bild wird in doppelter Auflösung gezeichnet, damit es nach dem
+// iOS-Zoom gestochen scharf bleibt (2 = scharf, 1 = kleinere Datei).
+const SCALE = 2;
+const SR = (x, y, w, h) => new Rect(x * SCALE, y * SCALE, w * SCALE, h * SCALE);
+ctx.size = new Size(W * SCALE, H * SCALE);
 ctx.opaque = true;
 ctx.respectScreenScale = false;
 ctx.setFillColor(new Color(C.bg));
-ctx.fillRect(new Rect(0, 0, W, H));
+ctx.fillRect(SR(0, 0, W, H));
 
 // Bildschirm-Koordinaten -> Bild-Koordinaten (Zoom-Ausgleich um die Mitte)
 function R(x, y, w, h) {
-  return new Rect(W / 2 + (x - W / 2) / ZOOM, H / 2 + (y - H / 2) / ZOOM, w / ZOOM, h / ZOOM);
+  return SR(W / 2 + (x - W / 2) / ZOOM, H / 2 + (y - H / 2) / ZOOM, w / ZOOM, h / ZOOM);
 }
-const S = s => s / ZOOM;
+const S = s => s / ZOOM * SCALE;
 
 const F = {
   title: Font.boldRoundedSystemFont(S(30)),

@@ -49,14 +49,18 @@ try {
 const prio = e => BEVORZUGT.includes(e.calendar.title) ? 1 : 0;
 
 const ctx = new DrawContext();
-ctx.size = new Size(W, H);
+// SCHÄRFE: Bild wird in doppelter Auflösung gezeichnet, damit es nach dem
+// iOS-Zoom gestochen scharf bleibt (2 = scharf, 1 = kleinere Datei).
+const SCALE = 2;
+const SR = (x, y, w, h) => new Rect(x * SCALE, y * SCALE, w * SCALE, h * SCALE);
+ctx.size = new Size(W * SCALE, H * SCALE);
 ctx.opaque = true;
 ctx.respectScreenScale = false;
 
 function R(x, y, w, h) {
-  return new Rect(W / 2 + (x - W / 2) / ZOOM, H / 2 + (y - H / 2) / ZOOM, w / ZOOM, h / ZOOM);
+  return SR(W / 2 + (x - W / 2) / ZOOM, H / 2 + (y - H / 2) / ZOOM, w / ZOOM, h / ZOOM);
 }
-const S = s => s / ZOOM;
+const S = s => s / ZOOM * SCALE;
 const hex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
 
 function text(str, x, y, w, h, color, font, align, alpha) {
@@ -93,17 +97,17 @@ for (let i = 0; i < STRIPES; i++) {
   const t = i / (STRIPES - 1);
   const c = C.bgTop.map((v, k) => v + (C.bgBot[k] - v) * t);
   ctx.setFillColor(new Color(hex(c)));
-  ctx.fillRect(new Rect(0, (H / STRIPES) * i, W, H / STRIPES + 1));
+  ctx.fillRect(SR(0, (H / STRIPES) * i, W, H / STRIPES + 1));
 }
 for (let i = 60; i > 0; i--) {
   ctx.setFillColor(new Color(C.glow, 0.006));
   const d = 200 + i * 18;
-  ctx.fillEllipse(new Rect(W * 0.85 - d / 2, H * 0.62 - d / 2, d, d));
+  ctx.fillEllipse(SR(W * 0.85 - d / 2, H * 0.62 - d / 2, d, d));
 }
 for (let i = 50; i > 0; i--) {
   ctx.setFillColor(new Color("#5a6bff", 0.007));
   const d = 160 + i * 18;
-  ctx.fillEllipse(new Rect(W * 0.1 - d / 2, H * 0.3 - d / 2, d, d));
+  ctx.fillEllipse(SR(W * 0.1 - d / 2, H * 0.3 - d / 2, d, d));
 }
 
 const F = {
