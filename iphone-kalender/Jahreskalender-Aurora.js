@@ -21,6 +21,8 @@ const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["M", "D", "M", "D", "F", "S", "S"];
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"]; // Kalender ignorieren
+const NUR_KALENDER = [];                // z. B. ["Privat"] -> NUR diese Kalender (leer = alle)
+const BEVORZUGT = ["Privat"];           // Farbe dieses Kalenders hat Vorrang beim Punkt
 const TERMIN_PUNKTE = true;             // Tage mit Terminen markieren
 const C = {
   bgTop:      [11, 16, 38],
@@ -77,8 +79,10 @@ if (TERMIN_PUNKTE) {
     const evs = await CalendarEvent.between(new Date(Y, 0, 1), new Date(Y + 1, 0, 1));
     for (const e of evs) {
       if (AUSGEBLENDET.includes(e.calendar.title)) continue;
+      if (NUR_KALENDER.length && !NUR_KALENDER.includes(e.calendar.title)) continue;
       const d = e.startDate, k = d.getMonth() * 100 + d.getDate();
-      if (!evDays[k]) evDays[k] = "#" + String(e.calendar.color.hex).replace("#", "");
+      if (!evDays[k] || BEVORZUGT.includes(e.calendar.title))
+        evDays[k] = "#" + String(e.calendar.color.hex).replace("#", "");
     }
   } catch (e) {}
 }

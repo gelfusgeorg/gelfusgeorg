@@ -13,6 +13,8 @@ const LAUFENDE_AUSBLENDEN = true;       // Termine, die vor heute begonnen haben
 const SPALTEN = 2;                      // Terminliste: 1 oder 2 Spalten
 const MAX_TERMINE = 6 * SPALTEN;         // 6 Termine pro Spalte
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage"]; // Kalender ignorieren (Namen)
+const NUR_KALENDER = [];                // z. B. ["Privat"] -> NUR diese Kalender zeigen (leer = alle)
+const BEVORZUGT = ["Privat"];           // Termine dieser Kalender kommen zuerst in die Liste
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -40,8 +42,11 @@ try {
   const from = new Date(Y, M, 1);
   const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (TAGE_VORAUS + 1) * 864e5));
   events = (await CalendarEvent.between(from, to))
-    .filter(e => !AUSGEBLENDET.includes(e.calendar.title));
+    .filter(e => !AUSGEBLENDET.includes(e.calendar.title))
+    .filter(e => NUR_KALENDER.length === 0 || NUR_KALENDER.includes(e.calendar.title));
 } catch (e) { events = []; }
+
+const prio = e => BEVORZUGT.includes(e.calendar.title) ? 1 : 0;
 
 const ctx = new DrawContext();
 ctx.size = new Size(W, H);
@@ -143,7 +148,8 @@ for (let d = 1; d <= days; d++) {
   }
   text(String(d), cx - cellW / 2, cy - 26, cellW, 52, color, font, "center");
   // Termin-Punkte
-  const ev = events.filter(e => sameDay(e.startDate, date)).slice(0, 3);
+  const ev = events.filter(e => sameDay(e.startDate, date))
+    .sort((a, b) => prio(b) - prio(a)).slice(0, 3);
   ev.forEach((e, i) => {
     const dx = (i - (ev.length - 1) / 2) * 16;
     circle(cx + dx, cy + (isToday ? 52 : 36), 9, e.calendar.color.hex ? "#" + e.calendar.color.hex.replace("#", "") : C.accent, past ? 0.4 : 1);
@@ -160,8 +166,9 @@ const limit = new Date(today.getTime() + (TAGE_VORAUS + 1) * 864e5);
 const upcoming = events
   .filter(e => e.endDate > now && e.startDate < limit)
   .filter(e => !LAUFENDE_AUSBLENDEN || e.startDate >= today)
-  .sort((a, b) => a.startDate - b.startDate)
-  .slice(0, MAX_TERMINE);
+  .sort((a, b) => (prio(b) - prio(a)) || (a.startDate - b.startDate))
+  .slice(0, MAX_TERMINE)                 // bevorzugte zuerst auswählen …
+  .sort((a, b) => a.startDate - b.startDate); // … dann nach Datum anzeigen
 
 const listY = c2y + 100, perCol = Math.ceil(MAX_TERMINE / SPALTEN);
 const evH = (c2h - 120) / perCol, colW = (cardW - 88) / SPALTEN;
