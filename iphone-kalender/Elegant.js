@@ -28,17 +28,16 @@ const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
 const WTL = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-const C = {
-  bg:     "#0b0b0c",
-  text:   "#ffffff",
-  soft:   "#dcd8d0",
-  dim:    "#77736c",
-  line:   "#2a2927",
-  gold:   "#d8b98a",
-  weekend:"#cdb48f",                    // Wochenende (Zahlen)
-  band:   "#141312",                    // Wochenend-Hintergrund
-  holiday:"#e3836f",                    // Feiertage
+const THEMA = "champagner";             // "champagner", "eisblau", "salbei", "rose", "lavendel", "hell"
+const THEMEN = {
+  champagner: { bg:"#0b0b0c", text:"#ffffff", soft:"#dcd8d0", dim:"#77736c", line:"#2a2927", gold:"#d8b98a", weekend:"#cdb48f", band:"#141312", holiday:"#e3836f" },
+  eisblau:    { bg:"#070b12", text:"#ffffff", soft:"#d3dbe6", dim:"#6c7787", line:"#1f2733", gold:"#7cc4ff", weekend:"#9fc9ee", band:"#0e1520", holiday:"#ff8a7a" },
+  salbei:     { bg:"#0a0d0b", text:"#ffffff", soft:"#d6ddd5", dim:"#6f7a70", line:"#232a24", gold:"#9fcf9a", weekend:"#b5d3a9", band:"#121812", holiday:"#e88f74" },
+  rose:       { bg:"#0e0a0b", text:"#ffffff", soft:"#e6d8da", dim:"#7d6e71", line:"#2c2326", gold:"#f2a7b5", weekend:"#e8b8c1", band:"#1a1214", holiday:"#ff8c6b" },
+  lavendel:   { bg:"#0b0a10", text:"#ffffff", soft:"#dcd8e8", dim:"#736e84", line:"#26232f", gold:"#b9a6ff", weekend:"#c4b6f0", band:"#14121c", holiday:"#ff8f8f" },
+  hell:       { bg:"#f4f1ec", text:"#151412", soft:"#3d3a35", dim:"#9a958c", line:"#dcd6cc", gold:"#a6783a", weekend:"#8f6a3a", band:"#ebe5db", holiday:"#c9472f" },
 };
+const C = THEMEN[THEMA] || THEMEN.champagner;
 // -----------------------------------
 // Namensabgleich: Teil des Namens reicht, Groß-/Kleinschreibung egal
 const passt = (liste, name) => liste.some(n => String(name).toLowerCase().includes(n.toLowerCase()));
