@@ -12,6 +12,7 @@ const TAGE_VORAUS = 1;                  // 1 = heute + morgen, 7 = eine Woche �
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
+const VERGANGENE_ZEIGEN = true;       // heute bereits vorbei Termine trotzdem zeigen (abgedunkelt)
 const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht listen
 const BUNDESLAND = "";                  // z. B. "BY", "BW", "NW", "HE" … für regionale Feiertage ("" = nur bundesweite)
 const FEIERTAGE_IN_LISTE = true;        // Feiertage zusätzlich in der Terminliste zeigen
@@ -181,7 +182,7 @@ const ftEvents = FEIERTAGE_IN_LISTE ? FT.map(f => ({
   title: f.name, startDate: f.date, endDate: new Date(f.date.getTime() + 864e5), isAllDay: true,
   calendar: { title: "Feiertage", color: { hex: C.holiday } } })) : [];
 let list = events.concat(ftEvents)
-  .filter(e => e.endDate > now && e.startDate < limit)
+  .filter(e => e.endDate > (VERGANGENE_ZEIGEN ? today : now) && e.startDate < limit)
   .filter(e => !LAUFENDE_AUSBLENDEN || e.startDate >= today);
 // Doppelte Termine (gleicher Titel + Startzeit in mehreren Kalendern) nur einmal zeigen
 if (DOPPELTE_ENTFERNEN) {
@@ -273,20 +274,21 @@ if (items.length === 0 && !dayCols) {
     }
     const uhr = e.isAllDay ? "ganztags" : `${pad(s.getHours())}:${pad(s.getMinutes())}`;
     const isT = sameDay(s, today);
+    const vorbei = !e.isAllDay && e.endDate <= now, tc = vorbei ? C.dim : C.text;
     if (two) {
       if (!byCal) circle(x + 8, y + 30, 14, calColor(e));
       const tx = byCal ? x : x + 28;
-      text(cut(e.title || "Termin", 21), tx, y + 4, colW - (tx - x), 56, C.text, fT);
+      text(cut(e.title || "Termin", 21), tx, y + 4, colW - (tx - x), 56, tc, fT);
       text(byCal ? `${dayLabel(s, false)} · ${uhr}` : uhr, tx, y + 60, colW - (tx - x), 44,
-           isT ? C.gold : C.soft, fS);
+           vorbei ? C.dim : isT ? C.gold : C.soft, fS);
     } else if (byCal) {
       text(dayLabel(s, false), x, y + 6, 130, 40, isT ? C.gold : C.soft, F.time);
       text(uhr, x + 130, y + 6, 160, 40, C.soft, F.time);
-      text(cut(e.title || "Termin", 32), x + 296, y + 5, colW - 296, 42, C.text, F.title);
+      text(cut(e.title || "Termin", 32), x + 296, y + 5, colW - 296, 42, tc, F.title);
     } else {
       circle(x + 154, y + 27, 8, calColor(e));
       text(uhr, x, y + 6, 140, 40, C.soft, F.time);
-      text(cut(e.title || "Termin", 38), x + 172, y + 5, colW - 172, 42, C.text, F.title);
+      text(cut(e.title || "Termin", 38), x + 172, y + 5, colW - 172, 42, tc, F.title);
     }
   }
 }
