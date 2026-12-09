@@ -9,6 +9,7 @@ const SCALE = 2;                        // doppelte Auflösung = scharf
 const W = 1206, H = 2622;
 const TOP = 640, BOTTOM = 2040, SIDE = 40;
 const TAGE_VORAUS = 1;                  // 1 = heute + morgen, 7 = eine Woche …
+const ZWEI_MONATE = true;               // aktuellen + nächsten Monat zeigen
 const DEMNAECHST_TAGE = 14;             // darunter: weitere Termine der nächsten X Tage (0 = aus)
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
@@ -90,7 +91,7 @@ const feiertag = d => FT.find(f => sameDay(f.date, d));
 // --- Termine ---
 let events = [];
 try {
-  const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (Math.max(TAGE_VORAUS, DEMNAECHST_TAGE) + 1) * 864e5));
+  const to = new Date(Math.max(new Date(Y, M + (ZWEI_MONATE ? 2 : 1), 1), today.getTime() + (Math.max(TAGE_VORAUS, DEMNAECHST_TAGE) + 1) * 864e5));
   events = (await CalendarEvent.between(new Date(Y, M, 1), to))
     .filter(e => sichtbar(e.calendar));
 } catch (e) { events = []; }
@@ -148,36 +149,44 @@ text(MONATE[M], SIDE - 4, TOP, innerW, 110, C.text, F.month);
 text(String(Y), SIDE, TOP + 50, innerW, 50, C.gold, F.year, "right");
 hline(SIDE, TOP + 126, innerW, C.line);
 
-// Raster
+// Raster (ein Monat)
 const cellW = innerW / 7;
-const wdY = TOP + 150;
-const first = (new Date(Y, M, 1).getDay() + 6) % 7;
-const days = new Date(Y, M + 1, 0).getDate();
-const rows = Math.ceil((first + days) / 7);
-const gy = wdY + 46, rowH = 68;
-if (WOCHENENDE_BAND) {
-  for (const c of [5, 6]) {
-    const p = new Path();
-    p.addRoundedRect(R(SIDE + c * cellW + 6, wdY - 10, cellW - 12, rows * rowH + 60), S(22), S(22));
-    ctx.addPath(p); ctx.setFillColor(new Color(C.band)); ctx.fillPath();
+function monat(yy, mm, wdY, rowH, showWd) {
+  const first = (new Date(yy, mm, 1).getDay() + 6) % 7;
+  const days = new Date(yy, mm + 1, 0).getDate();
+  const rows = Math.ceil((first + days) / 7);
+  const gy = wdY + (showWd ? 46 : 0);
+  if (WOCHENENDE_BAND) {
+    for (const c of [5, 6]) {
+      const p = new Path();
+      p.addRoundedRect(R(SIDE + c * cellW + 6, wdY - 10, cellW - 12, rows * rowH + (gy - wdY) + 14), S(22), S(22));
+      ctx.addPath(p); ctx.setFillColor(new Color(C.band)); ctx.fillPath();
+    }
   }
+  if (showWd) WT.forEach((t, i) => text(t, SIDE + i * cellW, wdY, cellW, 30, i >= 5 ? C.gold : C.soft, F.wd, "center"));
+  for (let d = 1; d <= days; d++) {
+    const idx = first + d - 1, col = idx % 7, row = Math.floor(idx / 7);
+    const cx = SIDE + col * cellW + cellW / 2, cy = gy + row * rowH + rowH / 2;
+    const date = new Date(yy, mm, d);
+    const isToday = sameDay(date, today), past = date < today;
+    const ft = feiertag(date), we = col >= 5;
+    if (isToday) ring(cx, cy - 2, 60, ft ? C.holiday : C.gold, 2);
+    let col2 = ft ? C.holiday : we ? C.weekend : C.text;
+    if (isToday) col2 = ft ? C.holiday : C.gold;
+    text(String(d), cx - cellW / 2, cy - 24, cellW, 46, col2, isToday || ft ? F.dayT : F.day, "center", past && !isToday ? 0.35 : 1);
+    if (ft && !past) { ctx.setFillColor(new Color(C.holiday)); ctx.fillRect(R(cx - 14, cy + 24, 28, 2)); }
+    if (!past && !isToday && !ft && events.some(e => sameDay(e.startDate, date)))
+      circle(cx, cy + 26, 5, C.gold);
+  }
+  return gy + rows * rowH + 18;
 }
-WT.forEach((t, i) => text(t, SIDE + i * cellW, wdY, cellW, 30, i >= 5 ? C.gold : C.soft, F.wd, "center"));
-for (let d = 1; d <= days; d++) {
-  const idx = first + d - 1, col = idx % 7, row = Math.floor(idx / 7);
-  const cx = SIDE + col * cellW + cellW / 2, cy = gy + row * rowH + rowH / 2;
-  const date = new Date(Y, M, d);
-  const isToday = sameDay(date, today), past = date < today;
-  const ft = feiertag(date), we = col >= 5;
-  if (isToday) ring(cx, cy - 2, 60, ft ? C.holiday : C.gold, 2);
-  let col2 = ft ? C.holiday : we ? C.weekend : C.text;
-  if (isToday) col2 = ft ? C.holiday : C.gold;
-  text(String(d), cx - cellW / 2, cy - 24, cellW, 46, col2, isToday || ft ? F.dayT : F.day, "center", past && !isToday ? 0.35 : 1);
-  if (ft && !past) { ctx.setFillColor(new Color(C.holiday)); ctx.fillRect(R(cx - 14, cy + 24, 28, 2)); }
-  if (!past && !isToday && !ft && events.some(e => sameDay(e.startDate, date)))
-    circle(cx, cy + 26, 5, C.gold);
+let gridEnd = monat(Y, M, TOP + 150, ZWEI_MONATE ? 62 : 68, true);
+if (ZWEI_MONATE) {
+  const n = new Date(Y, M + 1, 1);
+  hline(SIDE, gridEnd, innerW, C.line);
+  text(MONATE[n.getMonth()] + (n.getFullYear() !== Y ? " " + n.getFullYear() : ""), SIDE, gridEnd + 22, innerW, 50, C.gold, Font.regularSystemFont(S(40)));
+  gridEnd = monat(n.getFullYear(), n.getMonth(), gridEnd + 92, 62, false);
 }
-const gridEnd = gy + rows * rowH + 18;
 hline(SIDE, gridEnd, innerW, C.line);
 
 // Termine – gruppiert nach Kalender oder nach Tag
