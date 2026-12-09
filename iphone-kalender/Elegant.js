@@ -8,7 +8,7 @@ const ZOOM = 1.14;                      // Ausgleich iOS-Vergrößerung
 const SCALE = 2;                        // doppelte Auflösung = scharf
 const W = 1206, H = 2622;
 const TOP = 640, BOTTOM = 2040, SIDE = 40;
-const TAGE_VORAUS = 7;                  // Termine der nächsten X Tage
+const TAGE_VORAUS = 1;                  // 1 = heute + morgen, 7 = eine Woche …
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
@@ -16,7 +16,7 @@ const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht lis
 const BUNDESLAND = "";                  // z. B. "BY", "BW", "NW", "HE" … für regionale Feiertage ("" = nur bundesweite)
 const FEIERTAGE_IN_LISTE = true;        // Feiertage zusätzlich in der Terminliste zeigen
 const WOCHENENDE_BAND = true;           // Wochenend-Spalten dezent hinterlegen
-const GRUPPIERUNG = "kalender";
+const GRUPPIERUNG = "tag";              // "tag" = Spalten Heute | Morgen, "kalender" = nach Kalender
 const SPALTEN = 2;
 const DOPPELTE_ENTFERNEN = true;         // gleiche Termine aus mehreren Kalendern nur einmal                      // Terminliste 1- oder 2-spaltig         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
@@ -25,9 +25,9 @@ const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
 const WTL = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 const C = {
   bg:     "#0b0b0c",
-  text:   "#f2efe9",
-  soft:   "#bdb8b0",
-  dim:    "#5a5752",
+  text:   "#ffffff",
+  soft:   "#dcd8d0",
+  dim:    "#77736c",
   line:   "#2a2927",
   gold:   "#d8b98a",
   weekend:"#cdb48f",                    // Wochenende (Zahlen)
@@ -122,10 +122,10 @@ function ring(cx, cy, d, color, lw) {
 const F = {
   month: Font.lightSystemFont(S(72)),
   year:  Font.regularSystemFont(S(34)),
-  wd:    Font.semiboldSystemFont(S(22)),
-  day:   Font.regularSystemFont(S(38)),
-  dayT:  Font.semiboldSystemFont(S(38)),
-  head:  Font.semiboldSystemFont(S(25)),
+  wd:    Font.semiboldSystemFont(S(24)),
+  day:   Font.mediumSystemFont(S(40)),
+  dayT:  Font.boldSystemFont(S(40)),
+  head:  Font.boldSystemFont(S(29)),
   time:  Font.regularSystemFont(S(33)),
   title: Font.mediumSystemFont(S(35)),
 };
@@ -187,7 +187,7 @@ const byCal = GRUPPIERUNG === "kalender";
 const groupKey = e => byCal ? e.calendar.title : e.startDate.toDateString();
 const calColor = e => "#" + String(e.calendar.color.hex).replace("#", "");
 const two = SPALTEN === 2;
-const headH = 58, itemH = two ? 94 : 62;
+const headH = 66, itemH = two ? 112 : 70;
 const listTop = gridEnd + 28, space = BOTTOM - listTop;
 const colGap = 40, colW = two ? (innerW - colGap) / 2 : innerW;
 
@@ -209,6 +209,16 @@ function order(arr) {
 // Layout: Gruppen fließen von Spalte 1 in Spalte 2 (Überschrift wird wiederholt)
 function layout(arr, lim = space) {
   const out = []; let col = 0, y = 0, last = null;
+  if (two && !byCal && TAGE_VORAUS <= 1) {           // feste Spalten: Heute | Morgen
+    const ys = [0, 0];
+    for (const e of order(arr)) {
+      const c = sameDay(e.startDate, today) ? 0 : 1;
+      if (ys[c] === 0) { if (headH + itemH > lim) return null; out.push({ head: true, e, col: c, y: 0 }); ys[c] = headH; }
+      if (ys[c] + itemH > lim) return null;
+      out.push({ head: false, e, col: c, y: ys[c] }); ys[c] += itemH;
+    }
+    return out;
+  }
   for (const e of order(arr)) {
     const k = groupKey(e), needHead = k !== last || y === 0;
     const need = (needHead ? headH : 0) + itemH;
@@ -229,11 +239,20 @@ for (const e of list) if (layout(chosen.concat([e]))) chosen.push(e);
 let items = layout(chosen) || [];
 if (two) for (let lim = 100; lim <= space; lim += 10) { const t = layout(chosen, lim); if (t) { items = t; break; } }
 
-if (items.length === 0) {
+const dayCols = two && !byCal && TAGE_VORAUS <= 1;
+if (dayCols) {                                       // leere Spalte: "Keine Termine"
+  [0, 1].forEach(c => {
+    if (items.some(it => it.col === c)) return;
+    const x = SIDE + c * (colW + colGap), d = new Date(today.getTime() + c * 864e5);
+    text(dayLabel(d, true), x, listTop + 14, colW, 40, c === 0 ? C.gold : C.soft, F.head);
+    text("Keine Termine", x, listTop + headH + 4, colW, 50, C.dim, Font.mediumSystemFont(S(36)));
+  });
+}
+if (items.length === 0 && !dayCols) {
   text("Keine Termine", SIDE, listTop + 20, innerW, 44, C.soft, F.time, "center");
 } else {
-  const fT = two ? Font.mediumSystemFont(S(35)) : F.title;
-  const fS = two ? Font.regularSystemFont(S(28)) : F.time;
+  const fT = two ? Font.semiboldSystemFont(S(42)) : F.title;
+  const fS = two ? Font.mediumSystemFont(S(33)) : F.time;
   for (const it of items) {
     const x = SIDE + it.col * (colW + colGap), y = listTop + it.y, e = it.e, s = e.startDate;
     if (it.head) {
@@ -241,17 +260,17 @@ if (items.length === 0) {
         circle(x + 8, y + 30, 14, calColor(e));
         text(groupKey(e).toUpperCase(), x + 28, y + 12, colW - 28, 36, C.soft, F.head);
       } else {
-        text(dayLabel(s, true), x, y + 12, colW, 36, sameDay(s, today) ? C.gold : C.soft, F.head);
+        text(dayLabel(s, true), x, y + 14, colW, 40, sameDay(s, today) ? C.gold : C.soft, F.head);
       }
       continue;
     }
     const uhr = e.isAllDay ? "ganztags" : `${pad(s.getHours())}:${pad(s.getMinutes())}`;
     const isT = sameDay(s, today);
     if (two) {
-      if (!byCal) circle(x + 6, y + 24, 8, calColor(e));
-      const tx = byCal ? x : x + 20;
-      text(cut(e.title || "Termin", 25), tx, y + 4, colW - (tx - x), 48, C.text, fT);
-      text(byCal ? `${dayLabel(s, false)} · ${uhr}` : uhr, tx, y + 50, colW - (tx - x), 38,
+      if (!byCal) circle(x + 8, y + 30, 14, calColor(e));
+      const tx = byCal ? x : x + 28;
+      text(cut(e.title || "Termin", 21), tx, y + 4, colW - (tx - x), 56, C.text, fT);
+      text(byCal ? `${dayLabel(s, false)} · ${uhr}` : uhr, tx, y + 60, colW - (tx - x), 44,
            isT ? C.gold : C.soft, fS);
     } else if (byCal) {
       text(dayLabel(s, false), x, y + 6, 130, 40, isT ? C.gold : C.soft, F.time);
