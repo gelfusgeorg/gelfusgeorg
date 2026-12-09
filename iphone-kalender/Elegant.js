@@ -12,16 +12,16 @@ const TAGE_VORAUS = 1;                  // 1 = heute + morgen, 7 = eine Woche �
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
-const VERGANGENE_ZEIGEN = true;       // heute bereits vorbei Termine trotzdem zeigen (abgedunkelt)
+const VERGANGENE_ZEIGEN = true;         // heute bereits vorbei Termine trotzdem zeigen (abgedunkelt)
 const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht listen
 const BUNDESLAND = "";                  // z. B. "BY", "BW", "NW", "HE" … für regionale Feiertage ("" = nur bundesweite)
 const FEIERTAGE_IN_LISTE = true;        // Feiertage zusätzlich in der Terminliste zeigen
-const WOCHENENDE_BAND = true;
-const JAHRESFORTSCHRITT = true;        // unten: % des Jahres + Tage bis Jahresende
-const FOOT_Y = 2385, FOOT_W = 500;      // Position/Breite (zw. Taschenlampe & Kamera)           // Wochenend-Spalten dezent hinterlegen
+const WOCHENENDE_BAND = true;           // Wochenend-Spalten dezent hinterlegen
+const JAHRESFORTSCHRITT = true;         // unten: % des Jahres + Tage bis Jahresende
+const FOOT_Y = 2385, FOOT_W = 500;      // Position/Breite (zw. Taschenlampe & Kamera)
 const GRUPPIERUNG = "tag";              // "tag" = Spalten Heute | Morgen, "kalender" = nach Kalender
-const SPALTEN = 2;
-const DOPPELTE_ENTFERNEN = true;         // gleiche Termine aus mehreren Kalendern nur einmal                      // Terminliste 1- oder 2-spaltig         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
+const SPALTEN = 2;                      // Terminliste 1- oder 2-spaltig
+const DOPPELTE_ENTFERNEN = true;        // gleiche Termine aus mehreren Kalendern nur einmal
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
