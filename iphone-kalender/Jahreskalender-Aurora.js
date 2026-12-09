@@ -46,6 +46,14 @@ const C = {
 // -----------------------------------
 // Namensabgleich: Teil des Namens reicht, Groß-/Kleinschreibung egal
 const passt = (liste, name) => liste.some(n => String(name).toLowerCase().includes(n.toLowerCase()));
+// Kalender-Auswahl aus dem Skript "Kalender-Auswahl" (falls vorhanden) – hat Vorrang
+let AUSWAHL = null;
+try {
+  const fm = FileManager.local(), f = fm.joinPath(fm.documentsDirectory(), "kalender-auswahl.json");
+  if (fm.fileExists(f)) AUSWAHL = JSON.parse(fm.readString(f));
+} catch (e) {}
+const sichtbar = c => AUSWAHL ? AUSWAHL.includes(c.identifier)
+  : !passt(AUSGEBLENDET, c.title) && (NUR_KALENDER.length === 0 || passt(NUR_KALENDER, c.title));
 
 const now = new Date();
 const Y = now.getFullYear();
@@ -84,8 +92,7 @@ if (TERMIN_PUNKTE) {
   try {
     const evs = await CalendarEvent.between(new Date(Y, 0, 1), new Date(Y + 1, 0, 1));
     for (const e of evs) {
-      if (passt(AUSGEBLENDET, e.calendar.title)) continue;
-      if (NUR_KALENDER.length && !passt(NUR_KALENDER, e.calendar.title)) continue;
+      if (!sichtbar(e.calendar)) continue;
       const d = e.startDate, k = d.getMonth() * 100 + d.getDate();
       if (!evDays[k] || passt(BEVORZUGT, e.calendar.title))
         evDays[k] = "#" + String(e.calendar.color.hex).replace("#", "");

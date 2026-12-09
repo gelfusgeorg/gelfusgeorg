@@ -33,6 +33,14 @@ const C = {
 // -----------------------------------
 // Namensabgleich: Teil des Namens reicht, Groß-/Kleinschreibung egal
 const passt = (liste, name) => liste.some(n => String(name).toLowerCase().includes(n.toLowerCase()));
+// Kalender-Auswahl aus dem Skript "Kalender-Auswahl" (falls vorhanden) – hat Vorrang
+let AUSWAHL = null;
+try {
+  const fm = FileManager.local(), f = fm.joinPath(fm.documentsDirectory(), "kalender-auswahl.json");
+  if (fm.fileExists(f)) AUSWAHL = JSON.parse(fm.readString(f));
+} catch (e) {}
+const sichtbar = c => AUSWAHL ? AUSWAHL.includes(c.identifier)
+  : !passt(AUSGEBLENDET, c.title) && (NUR_KALENDER.length === 0 || passt(NUR_KALENDER, c.title));
 
 const now = new Date();
 const Y = now.getFullYear(), M = now.getMonth();
@@ -44,8 +52,7 @@ try {
   const from = new Date(Y, M, 1);
   const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (TAGE_VORAUS + 1) * 864e5));
   events = (await CalendarEvent.between(from, to))
-    .filter(e => !passt(AUSGEBLENDET, e.calendar.title))
-    .filter(e => NUR_KALENDER.length === 0 || passt(NUR_KALENDER, e.calendar.title));
+    .filter(e => sichtbar(e.calendar));
 } catch (e) { events = []; }
 
 const prio = e => passt(BEVORZUGT, e.calendar.title) ? 1 : 0;
