@@ -7,7 +7,7 @@
 const ZOOM = 1.14;                      // Ausgleich iOS-Vergrößerung
 const SCALE = 2;                        // doppelte Auflösung = scharf
 const W = 1206, H = 2622;
-const TOP = 650, BOTTOM = 2030, SIDE = 70;
+const TOP = 640, BOTTOM = 2040, SIDE = 40;
 const TAGE_VORAUS = 7;                  // Termine der nächsten X Tage
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
@@ -17,7 +17,8 @@ const BUNDESLAND = "";                  // z. B. "BY", "BW", "NW", "HE" … für
 const FEIERTAGE_IN_LISTE = true;        // Feiertage zusätzlich in der Terminliste zeigen
 const WOCHENENDE_BAND = true;           // Wochenend-Spalten dezent hinterlegen
 const GRUPPIERUNG = "kalender";
-const SPALTEN = 2;                      // Terminliste 1- oder 2-spaltig         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
+const SPALTEN = 2;
+const DOPPELTE_ENTFERNEN = true;         // gleiche Termine aus mehreren Kalendern nur einmal                      // Terminliste 1- oder 2-spaltig         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
@@ -25,8 +26,8 @@ const WTL = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag
 const C = {
   bg:     "#0b0b0c",
   text:   "#f2efe9",
-  soft:   "#9a968f",
-  dim:    "#4a4844",
+  soft:   "#bdb8b0",
+  dim:    "#5a5752",
   line:   "#2a2927",
   gold:   "#d8b98a",
   weekend:"#cdb48f",                    // Wochenende (Zahlen)
@@ -119,14 +120,14 @@ function ring(cx, cy, d, color, lw) {
 }
 
 const F = {
-  month: Font.thinSystemFont(S(84)),
-  year:  Font.lightSystemFont(S(34)),
-  wd:    Font.mediumSystemFont(S(19)),
-  day:   Font.lightSystemFont(S(36)),
-  dayT:  Font.regularSystemFont(S(36)),
-  head:  Font.mediumSystemFont(S(20)),
-  time:  Font.lightSystemFont(S(29)),
-  title: Font.regularSystemFont(S(30)),
+  month: Font.lightSystemFont(S(72)),
+  year:  Font.regularSystemFont(S(34)),
+  wd:    Font.semiboldSystemFont(S(22)),
+  day:   Font.regularSystemFont(S(38)),
+  dayT:  Font.semiboldSystemFont(S(38)),
+  head:  Font.semiboldSystemFont(S(25)),
+  time:  Font.regularSystemFont(S(33)),
+  title: Font.mediumSystemFont(S(35)),
 };
 const innerW = W - 2 * SIDE;
 
@@ -175,12 +176,18 @@ const ftEvents = FEIERTAGE_IN_LISTE ? FT.map(f => ({
 let list = events.concat(ftEvents)
   .filter(e => e.endDate > now && e.startDate < limit)
   .filter(e => !LAUFENDE_AUSBLENDEN || e.startDate >= today);
+// Doppelte Termine (gleicher Titel + Startzeit in mehreren Kalendern) nur einmal zeigen
+if (DOPPELTE_ENTFERNEN) {
+  const seen = {};
+  list.sort((a, b) => prio(b) - prio(a));
+  list = list.filter(e => { const k = (e.title || "") + "|" + e.startDate.getTime(); if (seen[k]) return false; seen[k] = 1; return true; });
+}
 
 const byCal = GRUPPIERUNG === "kalender";
 const groupKey = e => byCal ? e.calendar.title : e.startDate.toDateString();
 const calColor = e => "#" + String(e.calendar.color.hex).replace("#", "");
 const two = SPALTEN === 2;
-const headH = 50, itemH = two ? 74 : 54;
+const headH = 58, itemH = two ? 94 : 62;
 const listTop = gridEnd + 28, space = BOTTOM - listTop;
 const colGap = 40, colW = two ? (innerW - colGap) / 2 : innerW;
 
@@ -225,16 +232,16 @@ if (two) for (let lim = 100; lim <= space; lim += 10) { const t = layout(chosen,
 if (items.length === 0) {
   text("Keine Termine", SIDE, listTop + 20, innerW, 44, C.soft, F.time, "center");
 } else {
-  const fT = two ? Font.regularSystemFont(S(28)) : F.title;
-  const fS = two ? Font.lightSystemFont(S(23)) : F.time;
+  const fT = two ? Font.mediumSystemFont(S(35)) : F.title;
+  const fS = two ? Font.regularSystemFont(S(28)) : F.time;
   for (const it of items) {
     const x = SIDE + it.col * (colW + colGap), y = listTop + it.y, e = it.e, s = e.startDate;
     if (it.head) {
       if (byCal) {
-        circle(x + 7, y + 25, 12, calColor(e));
-        text(groupKey(e).toUpperCase(), x + 26, y + 12, colW - 26, 30, C.soft, F.head);
+        circle(x + 8, y + 30, 14, calColor(e));
+        text(groupKey(e).toUpperCase(), x + 28, y + 12, colW - 28, 36, C.soft, F.head);
       } else {
-        text(dayLabel(s, true), x, y + 12, colW, 30, sameDay(s, today) ? C.gold : C.soft, F.head);
+        text(dayLabel(s, true), x, y + 12, colW, 36, sameDay(s, today) ? C.gold : C.soft, F.head);
       }
       continue;
     }
@@ -243,8 +250,8 @@ if (items.length === 0) {
     if (two) {
       if (!byCal) circle(x + 6, y + 24, 8, calColor(e));
       const tx = byCal ? x : x + 20;
-      text(cut(e.title || "Termin", 28), tx, y + 4, colW - (tx - x), 40, C.text, fT);
-      text(byCal ? `${dayLabel(s, false)} · ${uhr}` : uhr, tx, y + 40, colW - (tx - x), 32,
+      text(cut(e.title || "Termin", 25), tx, y + 4, colW - (tx - x), 48, C.text, fT);
+      text(byCal ? `${dayLabel(s, false)} · ${uhr}` : uhr, tx, y + 50, colW - (tx - x), 38,
            isT ? C.gold : C.soft, fS);
     } else if (byCal) {
       text(dayLabel(s, false), x, y + 6, 130, 40, isT ? C.gold : C.soft, F.time);
