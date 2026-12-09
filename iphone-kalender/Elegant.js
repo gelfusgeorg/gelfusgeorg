@@ -28,7 +28,7 @@ const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                 "August", "September", "Oktober", "November", "Dezember"];
 const WT = ["MO", "DI", "MI", "DO", "FR", "SA", "SO"];
 const WTL = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
-const THEMA = "champagner";             // "champagner", "eisblau", "salbei", "rose", "lavendel", "hell"
+const THEMA = "eisblau";                // "champagner", "eisblau", "salbei", "rose", "lavendel", "hell"
 const THEMEN = {
   champagner: { bg:"#0b0b0c", text:"#ffffff", soft:"#dcd8d0", dim:"#77736c", line:"#2a2927", gold:"#d8b98a", weekend:"#cdb48f", band:"#141312", holiday:"#e3836f" },
   eisblau:    { bg:"#070b12", text:"#ffffff", soft:"#d3dbe6", dim:"#6c7787", line:"#1f2733", gold:"#7cc4ff", weekend:"#9fc9ee", band:"#0e1520", holiday:"#ff8a7a" },
