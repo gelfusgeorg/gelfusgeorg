@@ -9,6 +9,7 @@ const SCALE = 2;                        // doppelte Auflösung = scharf
 const W = 1206, H = 2622;
 const TOP = 640, BOTTOM = 2040, SIDE = 40;
 const TAGE_VORAUS = 1;                  // 1 = heute + morgen, 7 = eine Woche …
+const DEMNAECHST_TAGE = 14;             // darunter: weitere Termine der nächsten X Tage (0 = aus)
 const AUSGEBLENDET = ["Feiertage in Deutschland", "Geburtstage", "Marc"];
 const NUR_KALENDER = [];                // z. B. ["Privat"] -> nur diese (leer = alle)
 const BEVORZUGT = ["Privat"];           // kommen bei Platzmangel zuerst
@@ -89,7 +90,7 @@ const feiertag = d => FT.find(f => sameDay(f.date, d));
 // --- Termine ---
 let events = [];
 try {
-  const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (TAGE_VORAUS + 1) * 864e5));
+  const to = new Date(Math.max(new Date(Y, M + 1, 1), today.getTime() + (Math.max(TAGE_VORAUS, DEMNAECHST_TAGE) + 1) * 864e5));
   events = (await CalendarEvent.between(new Date(Y, M, 1), to))
     .filter(e => sichtbar(e.calendar));
 } catch (e) { events = []; }
@@ -293,6 +294,37 @@ if (items.length === 0 && !dayCols) {
       text(uhr, x, y + 6, 140, 40, C.soft, F.time);
       text(cut(e.title || "Termin", 38), x + 172, y + 5, colW - 172, 42, tc, F.title);
     }
+  }
+}
+
+// --- Demnächst: weitere Termine unter Heute | Morgen ---
+if (DEMNAECHST_TAGE > TAGE_VORAUS) {
+  let usedH = items.reduce((m, it) => Math.max(m, it.y + (it.head ? headH : itemH)), 0);
+  if (dayCols) usedH = Math.max(usedH, headH + 60);
+  let y0 = listTop + usedH + 30;
+  const bis = new Date(today.getTime() + (DEMNAECHST_TAGE + 1) * 864e5), seen2 = {};
+  const soon = events.concat(ftEvents)
+    .filter(e => e.startDate >= limit && e.startDate < bis)
+    .filter(e => { const k = (e.title || "") + "|" + e.startDate.getTime(); if (seen2[k]) return false; seen2[k] = 1; return true; })
+    .sort((a, b) => a.startDate - b.startDate);
+  const sH = 100, perCol = Math.floor((BOTTOM - y0 - headH) / sH);
+  if (soon.length && perCol > 0) {
+    hline(SIDE, y0, innerW, C.line);
+    text("DEMNÄCHST", SIDE, y0 + 24, innerW, 40, C.soft, F.head);
+    y0 += headH + 14;
+    const ncol = two ? 2 : 1, show = soon.slice(0, perCol * ncol);
+    const rowsN = Math.ceil(show.length / ncol);
+    show.forEach((e, i) => {
+      const c = Math.floor(i / rowsN), r = i % rowsN;
+      const x = SIDE + c * (colW + colGap), y = y0 + r * sH, s = e.startDate;
+      const w = WT[(s.getDay() + 6) % 7];
+      const uhr = e.isAllDay ? "ganztags" : `${pad(s.getHours())}:${pad(s.getMinutes())}`;
+      const ft = e.calendar.title === "Feiertage";
+      circle(x + 8, y + 26, 14, calColor(e));
+      text(cut(e.title || "Termin", two ? 22 : 40), x + 28, y, colW - 28, 52, ft ? C.holiday : C.text, Font.semiboldSystemFont(S(38)));
+      text(`${w.charAt(0)}${w.charAt(1).toLowerCase()} ${s.getDate()}.${s.getMonth() + 1}. · ${uhr}`, x + 28, y + 50, colW - 28, 40,
+           (s.getDay() % 6 === 0) ? C.weekend : C.dim, Font.mediumSystemFont(S(30)));
+    });
   }
 }
 
