@@ -16,7 +16,9 @@ const VERGANGENE_ZEIGEN = true;       // heute bereits vorbei Termine trotzdem z
 const LAUFENDE_AUSBLENDEN = true;       // vor heute begonnene Termine nicht listen
 const BUNDESLAND = "";                  // z. B. "BY", "BW", "NW", "HE" … für regionale Feiertage ("" = nur bundesweite)
 const FEIERTAGE_IN_LISTE = true;        // Feiertage zusätzlich in der Terminliste zeigen
-const WOCHENENDE_BAND = true;           // Wochenend-Spalten dezent hinterlegen
+const WOCHENENDE_BAND = true;
+const JAHRESFORTSCHRITT = true;        // unten: % des Jahres + Tage bis Jahresende
+const FOOT_Y = 2385, FOOT_W = 500;      // Position/Breite (zw. Taschenlampe & Kamera)           // Wochenend-Spalten dezent hinterlegen
 const GRUPPIERUNG = "tag";              // "tag" = Spalten Heute | Morgen, "kalender" = nach Kalender
 const SPALTEN = 2;
 const DOPPELTE_ENTFERNEN = true;         // gleiche Termine aus mehreren Kalendern nur einmal                      // Terminliste 1- oder 2-spaltig         // "kalender" = nach Kalender aufteilen, "tag" = nach Tagen
@@ -136,6 +138,7 @@ const F = {
   head:  Font.boldSystemFont(S(29)),
   time:  Font.regularSystemFont(S(33)),
   title: Font.mediumSystemFont(S(35)),
+  foot:  Font.semiboldSystemFont(S(30)),
 };
 const innerW = W - 2 * SIDE;
 
@@ -291,6 +294,22 @@ if (items.length === 0 && !dayCols) {
       text(cut(e.title || "Termin", 38), x + 172, y + 5, colW - 172, 42, tc, F.title);
     }
   }
+}
+
+// --- Jahresfortschritt ---
+if (JAHRESFORTSCHRITT) {
+  const yStart = new Date(Y, 0, 1), yEnd = new Date(Y + 1, 0, 1);
+  const total = Math.round((yEnd - yStart) / 864e5);
+  const dayNo = Math.round((today - yStart) / 864e5) + 1;
+  const left = total - dayNo;
+  const prog = dayNo / total, pct = Math.floor(prog * 100);
+  const bx = (W - FOOT_W) / 2, bh = 12;
+  const bar = (w, col) => { const p = new Path(); p.addRoundedRect(R(bx, FOOT_Y, w, bh), S(bh / 2), S(bh / 2));
+    ctx.addPath(p); ctx.setFillColor(new Color(col)); ctx.fillPath(); };
+  bar(FOOT_W, C.line);
+  bar(Math.max(bh, FOOT_W * prog), C.gold);
+  text(`${pct} % des Jahres`, bx, FOOT_Y - 50, FOOT_W, 42, C.soft, F.foot, "left");
+  text(left === 0 ? "letzter Tag" : `noch ${left} ${left === 1 ? "Tag" : "Tage"}`, bx, FOOT_Y - 50, FOOT_W, 42, C.gold, F.foot, "right");
 }
 
 const img = ctx.getImage();
