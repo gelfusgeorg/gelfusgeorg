@@ -7,6 +7,9 @@ const TITEL = "Zuhause";
 const THEMA = "eisblau";                // "champagner", "eisblau", "salbei", "rose", "lavendel", "hell"
 const TEMPERATUR_SENSOR = "";           // z. B. "sensor.wohnzimmer_temperatur" ("" = automatisch)
 const WETTER = "";                      // z. B. "weather.home" ("" = automatisch)
+const ANSICHT = "lichter";              // "lichter" = jede Lampe einzeln, "kacheln" = ausgewählte Geräte
+const ALLE_LICHTER_KACHEL = false;      // zusätzlich eine Kachel, die alle Lichter zusammen schaltet
+const LICHTER_AUSNAHMEN = [];           // z. B. ["light.router_led"] -> nicht anzeigen, nicht mitschalten
 const BATTERIE_WARNUNG = 15;            // Hinweis unter X % (0 = aus)
 const AKTUALISIEREN_MIN = 10;           // Wunsch-Intervall, iOS entscheidet
 const THEMEN = {
@@ -78,6 +81,10 @@ function standardAuswahl(alle) {
   return out.map(e => e.entity_id);
 }
 
+// Einzelne Lichter ohne Gruppen, sonst würde doppelt gezählt
+const alleLichter = alle => alle.filter(e => dom(e.entity_id) === "light" && !weg(e)
+  && !Array.isArray((e.attributes || {}).entity_id) && !(e.attributes || {}).is_hue_group && !LICHTER_AUSNAHMEN.includes(e.entity_id));
+
 function auswerten(alle) {
   const von = d => alle.filter(e => dom(e.entity_id) === d);
   const a = e => e.attributes || {};
@@ -90,22 +97,30 @@ function auswerten(alle) {
     const e = von("climate").find(e => zahl(a(e).current_temperature) !== null);
     if (e) temp = zahl(a(e).current_temperature);
   }
+  // Reihenfolge: zuerst ausgewählte Lampen, dann alphabetisch
+  const rang = e => { const i = ids.indexOf(e.entity_id); return i < 0 ? ids.length : i; };
   const w = WETTER ? alle.find(e => e.entity_id === WETTER) : von("weather")[0];
-  const lichter = von("light").filter(e => !Array.isArray(a(e).entity_id));   // Gruppen nicht doppelt zählen
+  const lichter = alleLichter(alle), anzahlAn = lichter.filter(e => e.state === "on").length;
+  const sammel = ALLE_LICHTER_KACHEL && lichter.length ? [{ id: "alle_lichter", name: "Alle Lichter",
+    status: anzahlAn ? anzahlAn + " an" : "Aus", symbol: "lightbulb.fill", an: anzahlAn > 0, warn: false, weg: false }] : [];
   const schloss = von("lock");
   const kontakte = von("binary_sensor").filter(e => OEFFNUNG.includes(a(e).device_class));
   return {
     zeit: Date.now(), temp,
     aussen: w ? zahl(a(w).temperature) : null,
-    lichter: lichter.length ? lichter.filter(e => e.state === "on").length : null,
+    lichter: lichter.length ? anzahlAn : null,
     offen: kontakte.length ? kontakte.filter(e => e.state === "on").map(name) : null,
     unverschlossen: schloss.length ? schloss.filter(e => e.state !== "locked").length : null,
     personen: von("person").length ? von("person").filter(e => e.state === "home").length : null,
     batterie: von("sensor").filter(e => BATTERIE_WARNUNG && a(e).device_class === "battery" && a(e).unit_of_measurement === "%"
       && zahl(e.state) !== null && zahl(e.state) < BATTERIE_WARNUNG).map(name),
-    kacheln: ids.map(id => alle.find(e => e.entity_id === id)).filter(Boolean).map(kachel),
+    lampen: lichter.slice().sort((a, b) => rang(a) - rang(b) || name(a).localeCompare(name(b))).map(kachel),
+    kacheln: sammel.concat(ids.map(id => alle.find(e => e.entity_id === id)).filter(Boolean).map(kachel)),
   };
 }
+
+// Alles, was geschaltet werden darf: Lampen + Kacheln, ohne Doppelte
+const bedienbar = d => d.lampen.concat(d.kacheln.filter(k => !d.lampen.some(l => l.id === k.id)));
 
 const TEXTE = { on: "An", off: "Aus", open: "Offen", closed: "Geschlossen", opening: "Öffnet …", closing: "Schließt …",
   locked: "Verriegelt", unlocked: "Entriegelt", locking: "Verriegelt …", unlocking: "Entriegelt …", jammed: "Klemmt",
@@ -172,7 +187,7 @@ function leiste(w, d) {
 }
 const uhr = ms => { const t = new Date(ms); return `Stand ${pad(t.getHours())}:${pad(t.getMinutes())}`; };
 
-function raster(w, kacheln, zeilen, hoehe, abstand) {
+function raster(w, kacheln, zeilen, hoehe, abstand, kompakt) {
   const s = Device.screenSize(), breite = Math.floor((Math.min(s.width, s.height) * 0.845 - 24 - 8) / 2);
   for (let z = 0; z < zeilen; z++) {
     if (z) w.addSpacer(abstand);
@@ -183,12 +198,12 @@ function raster(w, kacheln, zeilen, hoehe, abstand) {
       if (!k) continue;
       const f = k.warn ? C.warn : k.an ? C.gold : C.dim;
       b.backgroundColor = k.an || k.warn ? col(f, 0.2) : col(C.tile);
-      b.cornerRadius = 13; b.centerAlignContent(); b.spacing = 8; b.setPadding(0, 10, 0, 8);
+      b.cornerRadius = kompakt ? 10 : 13; b.centerAlignContent(); b.spacing = 8; b.setPadding(0, 10, 0, 8);
       b.url = link("aktion=" + encodeURIComponent(k.id));
-      icon(b, k.symbol, 16, col(f));
+      icon(b, k.symbol, kompakt ? 14 : 16, col(f));
       const t = b.addStack(); t.layoutVertically();
       schrift(t, k.name, Font.semiboldSystemFont(13), col(k.weg ? C.dim : C.text));
-      schrift(t, k.status, Font.mediumSystemFont(11), col(k.an || k.warn ? f : C.dim));
+      if (!kompakt) schrift(t, k.status, Font.mediumSystemFont(11), col(k.an || k.warn ? f : C.dim));
       b.addSpacer();
     }
   }
@@ -231,19 +246,23 @@ function baueWidget(d, familie, fehler) {
     return w;
   }
 
-  const gross = familie !== "medium", zeilen = gross ? 4 : 2, proSeite = zeilen * 2;
-  const seite = Math.max(1, parseInt(args.widgetParameter, 10) || 1);
+  const gross = familie !== "medium", param = String(args.widgetParameter || "").toLowerCase();
+  const lampen = param.includes("kacheln") ? false : param.includes("lichter") || ANSICHT === "lichter";
+  const zeilen = lampen ? (gross ? 7 : 3) : gross ? 4 : 2, proSeite = zeilen * 2;
+  const quelle = (lampen ? d.lampen : d.kacheln) || [], seiten = Math.max(1, Math.ceil(quelle.length / proSeite));
+  const seite = Math.max(1, parseInt((param.match(/\d+/) || ["1"])[0], 10));
   if (gross) {
     const h = w.addStack(); h.centerAlignContent(); h.size = new Size(0, 22);
-    schrift(h, TITEL, Font.semiboldSystemFont(17), col(C.text));
+    schrift(h, lampen ? "Lichter" + (seiten > 1 ? ` ${seite}/${seiten}` : "") : TITEL, Font.semiboldSystemFont(17), col(C.text));
     h.addSpacer();
     if (d.aussen !== null) schrift(h, `Außen ${komma(d.aussen)}°`, Font.mediumSystemFont(14), col(C.dim));
     w.addSpacer(8);
   }
   leiste(w, d);
   w.addSpacer(gross ? 8 : 7);
-  raster(w, d.kacheln.slice((seite - 1) * proSeite, seite * proSeite), zeilen, gross ? 48 : 44, 6);
-  if (gross) {
+  const hoehe = lampen ? (gross ? 32 : 30) : gross ? 48 : 44;
+  raster(w, quelle.slice((seite - 1) * proSeite, seite * proSeite), zeilen, hoehe, lampen ? 5 : 6, lampen);
+  if (gross && !lampen) {
     w.addSpacer(8);
     const offen = (d.offen || []).length ? "Offen: " + d.offen.join(", ") : "";
     const batt = d.batterie.length ? "Batterie schwach: " + d.batterie.join(", ") : "";
@@ -295,16 +314,29 @@ async function schalten(e) {
 
 async function ausfuehren(id) {
   const alle = await ladeStatus();
-  if (id === "lichter_aus") {
-    const an = alle.filter(e => dom(e.entity_id) === "light" && e.state === "on").map(e => e.entity_id);
-    if (an.length && await sicher("Alle Lichter ausschalten?", "Ausschalten")) await dienst("light", "turn_off", { entity_id: an });
+  if (id === "alle_lichter" || id === "lichter_aus") {   // brennt eines: alle aus, sonst alle an
+    const l = alleLichter(alle), an = l.filter(e => e.state === "on"), ziel = an.length ? an : id === "alle_lichter" ? l : [];
+    if (ziel.length) await dienst("light", an.length ? "turn_off" : "turn_on", { entity_id: ziel.map(e => e.entity_id) });
   } else {
     // Nur ausgewählte Geräte: fremde Links können sonst nichts auslösen
     const e = alle.find(e => e.entity_id === id);
-    if (!e || !auswerten(alle).kacheln.some(k => k.id === id)) throw new Error("Gerät nicht in der Auswahl");
+    if (!e || !bedienbar(auswerten(alle)).some(k => k.id === id)) throw new Error("Gerät nicht in der Auswahl");
     await schalten(e);
   }
   await new Promise(r => Timer.schedule(800, false, r));
+}
+
+// Aufruf aus Kurzbefehle (läuft im Hintergrund, daher ohne Rückfragen): "Alle Lichter" oder Name/ID einer Kachel
+async function perKurzbefehl(text) {
+  const alle = await ladeStatus(), q = text.trim().toLowerCase();
+  const treffer = bedienbar(auswerten(alle)).filter(k => k.id.toLowerCase() === q || k.name.toLowerCase() === q);
+  const id = q === "alle lichter" ? "alle_lichter" : treffer.length === 1 ? treffer[0].id : null;
+  if (!id) throw new Error(treffer.length ? `„${text}“ ist mehrfach vorhanden, bitte die ID verwenden` : `„${text}“ ist keine Kachel`);
+  const e = alle.find(e => e.entity_id === id), k = (e && e.attributes && e.attributes.device_class) || "";
+  if (["lock", "climate"].includes(dom(id)) || dom(id) === "cover" && ["garage", "gate", "door"].includes(k))
+    throw new Error("Braucht eine Eingabe, bitte über das Menü bedienen");
+  if (e && weg(e)) throw new Error("Nicht erreichbar");
+  await ausfuehren(id);
 }
 
 // --- Bedienung in der App ---
@@ -376,8 +408,7 @@ async function menue() {
     t.removeAllRows();
     if (alle) {
       const d = auswerten(alle);
-      for (const k of d.kacheln) zeile(k.name, k.status, () => ausfuehren(k.id));
-      if (d.lichter) zeile("Alle Lichter aus", `${d.lichter} an`, () => ausfuehren("lichter_aus"));
+      for (const k of bedienbar(d)) zeile(k.name, k.status, () => ausfuehren(k.id));
       zeile("⚙︎ Kacheln auswählen", "Geräte und Reihenfolge", () => auswahl(alle));
       zeile("Vorschau", "Widget mittel", () => { vorschau = true; }, true);
     } else zeile("Keine Verbindung – erneut versuchen", fehler, async () => {});
@@ -398,6 +429,13 @@ if (config.runsInWidget) {
     catch (e) { fehler = e.message; d = lesen(F_CACHE); if (d) d.alt = true; }
   }
   Script.setWidget(baueWidget(d, config.widgetFamily || "medium", fehler));
+} else if (args.shortcutParameter) {
+  let antwort = "OK";
+  try {
+    if (!eingerichtet()) throw new Error("Bitte zuerst in Scriptable einrichten");
+    await perKurzbefehl(String(args.shortcutParameter));
+  } catch (e) { antwort = "Fehler: " + e.message; }
+  Script.setShortcutOutput(antwort);
 } else {
   const neu = !eingerichtet();
   if (!neu || await verbindung()) {
