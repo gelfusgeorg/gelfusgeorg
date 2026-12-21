@@ -7,6 +7,8 @@ const TITEL = "Zuhause";
 const THEMA = "eisblau";                // "champagner", "eisblau", "salbei", "rose", "lavendel", "hell"
 const TEMPERATUR_SENSOR = "";           // z. B. "sensor.wohnzimmer_temperatur" ("" = automatisch)
 const WETTER = "";                      // z. B. "weather.home" ("" = automatisch)
+const ALLE_LICHTER_KACHEL = true;       // erste Kachel: alle Lichter an/aus
+const LICHTER_AUSNAHMEN = [];           // z. B. ["light.router_led"] -> von "Alle Lichter" nie geschaltet
 const BATTERIE_WARNUNG = 15;            // Hinweis unter X % (0 = aus)
 const AKTUALISIEREN_MIN = 10;           // Wunsch-Intervall, iOS entscheidet
 const THEMEN = {
@@ -78,6 +80,10 @@ function standardAuswahl(alle) {
   return out.map(e => e.entity_id);
 }
 
+// Einzelne Lichter ohne Gruppen, sonst würde doppelt gezählt
+const alleLichter = alle => alle.filter(e => dom(e.entity_id) === "light" && !weg(e)
+  && !Array.isArray((e.attributes || {}).entity_id) && !LICHTER_AUSNAHMEN.includes(e.entity_id));
+
 function auswerten(alle) {
   const von = d => alle.filter(e => dom(e.entity_id) === d);
   const a = e => e.attributes || {};
@@ -91,19 +97,21 @@ function auswerten(alle) {
     if (e) temp = zahl(a(e).current_temperature);
   }
   const w = WETTER ? alle.find(e => e.entity_id === WETTER) : von("weather")[0];
-  const lichter = von("light").filter(e => !Array.isArray(a(e).entity_id));   // Gruppen nicht doppelt zählen
+  const lichter = alleLichter(alle), anzahlAn = lichter.filter(e => e.state === "on").length;
+  const sammel = ALLE_LICHTER_KACHEL && lichter.length ? [{ id: "alle_lichter", name: "Alle Lichter",
+    status: anzahlAn ? anzahlAn + " an" : "Aus", symbol: "lightbulb.fill", an: anzahlAn > 0, warn: false, weg: false }] : [];
   const schloss = von("lock");
   const kontakte = von("binary_sensor").filter(e => OEFFNUNG.includes(a(e).device_class));
   return {
     zeit: Date.now(), temp,
     aussen: w ? zahl(a(w).temperature) : null,
-    lichter: lichter.length ? lichter.filter(e => e.state === "on").length : null,
+    lichter: lichter.length ? anzahlAn : null,
     offen: kontakte.length ? kontakte.filter(e => e.state === "on").map(name) : null,
     unverschlossen: schloss.length ? schloss.filter(e => e.state !== "locked").length : null,
     personen: von("person").length ? von("person").filter(e => e.state === "home").length : null,
     batterie: von("sensor").filter(e => BATTERIE_WARNUNG && a(e).device_class === "battery" && a(e).unit_of_measurement === "%"
       && zahl(e.state) !== null && zahl(e.state) < BATTERIE_WARNUNG).map(name),
-    kacheln: ids.map(id => alle.find(e => e.entity_id === id)).filter(Boolean).map(kachel),
+    kacheln: sammel.concat(ids.map(id => alle.find(e => e.entity_id === id)).filter(Boolean).map(kachel)),
   };
 }
 
@@ -295,9 +303,9 @@ async function schalten(e) {
 
 async function ausfuehren(id) {
   const alle = await ladeStatus();
-  if (id === "lichter_aus") {
-    const an = alle.filter(e => dom(e.entity_id) === "light" && e.state === "on").map(e => e.entity_id);
-    if (an.length && await sicher("Alle Lichter ausschalten?", "Ausschalten")) await dienst("light", "turn_off", { entity_id: an });
+  if (id === "alle_lichter" || id === "lichter_aus") {   // brennt eines: alle aus, sonst alle an
+    const l = alleLichter(alle), an = l.filter(e => e.state === "on"), ziel = an.length ? an : id === "alle_lichter" ? l : [];
+    if (ziel.length) await dienst("light", an.length ? "turn_off" : "turn_on", { entity_id: ziel.map(e => e.entity_id) });
   } else {
     // Nur ausgewählte Geräte: fremde Links können sonst nichts auslösen
     const e = alle.find(e => e.entity_id === id);
@@ -305,6 +313,19 @@ async function ausfuehren(id) {
     await schalten(e);
   }
   await new Promise(r => Timer.schedule(800, false, r));
+}
+
+// Aufruf aus Kurzbefehle (läuft im Hintergrund, daher ohne Rückfragen): "Alle Lichter" oder Name/ID einer Kachel
+async function perKurzbefehl(text) {
+  const alle = await ladeStatus(), q = text.trim().toLowerCase();
+  const treffer = auswerten(alle).kacheln.filter(k => k.id.toLowerCase() === q || k.name.toLowerCase() === q);
+  const id = q === "alle lichter" ? "alle_lichter" : treffer.length === 1 ? treffer[0].id : null;
+  if (!id) throw new Error(treffer.length ? `„${text}“ ist mehrfach vorhanden, bitte die ID verwenden` : `„${text}“ ist keine Kachel`);
+  const e = alle.find(e => e.entity_id === id), k = (e && e.attributes && e.attributes.device_class) || "";
+  if (["lock", "climate"].includes(dom(id)) || dom(id) === "cover" && ["garage", "gate", "door"].includes(k))
+    throw new Error("Braucht eine Eingabe, bitte über das Menü bedienen");
+  if (e && weg(e)) throw new Error("Nicht erreichbar");
+  await ausfuehren(id);
 }
 
 // --- Bedienung in der App ---
@@ -377,7 +398,6 @@ async function menue() {
     if (alle) {
       const d = auswerten(alle);
       for (const k of d.kacheln) zeile(k.name, k.status, () => ausfuehren(k.id));
-      if (d.lichter) zeile("Alle Lichter aus", `${d.lichter} an`, () => ausfuehren("lichter_aus"));
       zeile("⚙︎ Kacheln auswählen", "Geräte und Reihenfolge", () => auswahl(alle));
       zeile("Vorschau", "Widget mittel", () => { vorschau = true; }, true);
     } else zeile("Keine Verbindung – erneut versuchen", fehler, async () => {});
@@ -398,6 +418,13 @@ if (config.runsInWidget) {
     catch (e) { fehler = e.message; d = lesen(F_CACHE); if (d) d.alt = true; }
   }
   Script.setWidget(baueWidget(d, config.widgetFamily || "medium", fehler));
+} else if (args.shortcutParameter) {
+  let antwort = "OK";
+  try {
+    if (!eingerichtet()) throw new Error("Bitte zuerst in Scriptable einrichten");
+    await perKurzbefehl(String(args.shortcutParameter));
+  } catch (e) { antwort = "Fehler: " + e.message; }
+  Script.setShortcutOutput(antwort);
 } else {
   const neu = !eingerichtet();
   if (!neu || await verbindung()) {
