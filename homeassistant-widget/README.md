@@ -20,7 +20,7 @@ Unterwegs braucht es eine externe `https://`-Adresse (z. B. Nabu Casa) oder VPN.
 
 ## Gut zu wissen
 
-- Antippen öffnet kurz Scriptable, führt die Aktion aus und zeigt das Menü (Scriptable kann nicht direkt im Widget schalten).
+- Antippen öffnet kurz Scriptable, führt die Aktion aus und schließt es wieder (Scriptable kann nicht direkt im Widget schalten).
 - Klein: ein Tippziel, öffnet das Menü. Mittel: 4 Kacheln, groß: 8.
 - Zweites Widget mit weiteren Kacheln: beim Widget als *Parameter* `2` eintragen.
 - iOS bestimmt, wann das Widget aktualisiert. Ohne Verbindung steht „Stand 12:30“ mit den letzten Werten.

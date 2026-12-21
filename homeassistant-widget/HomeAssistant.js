@@ -349,29 +349,45 @@ async function auswahl(alle) {
   schreiben(F_AUSWAHL, gewaehlt);
 }
 
+// Eine einzige Tabelle, die sich selbst aktualisiert: ✕ beendet das Skript
 async function menue() {
-  while (true) {
-    let alle = null, fehler = null, wahl = null;
-    try { alle = await ladeStatus(); schreiben(F_CACHE, auswerten(alle)); } catch (e) { fehler = e.message; }
-    const t = new UITable(); t.showSeparators = true;
-    const zeile = (titel, unter, wert) => { const r = new UITableRow(); r.addText(titel, unter); r.onSelect = () => { wahl = wert; }; t.addRow(r); };
+  const t = new UITable(); t.showSeparators = true;
+  let alle = null, fehler = null, vorschau = false, laufend = null;
+  const laden = async () => {
+    try { alle = await ladeStatus(); fehler = null; schreiben(F_CACHE, auswerten(alle)); }
+    catch (e) { alle = null; fehler = e.message; }
+  };
+  const zeile = (titel, unter, tun, schliessen) => {
+    const r = new UITableRow();
+    r.addText(titel, unter);
+    r.dismissOnSelect = !!schliessen;
+    r.onSelect = () => {
+      if (schliessen) return tun();
+      if (laufend) return;               // kein Doppeltippen
+      laufend = (async () => {
+        try { await tun(); } catch (e) { await hinweis("Fehler", e.message); }
+        await laden(); zeichne(); t.reload();
+      })().finally(() => { laufend = null; });
+      return laufend;
+    };
+    t.addRow(r);
+  };
+  const zeichne = () => {
+    t.removeAllRows();
     if (alle) {
       const d = auswerten(alle);
-      for (const k of d.kacheln) zeile(k.name, k.status, { id: k.id });
-      if (d.lichter) zeile("Alle Lichter aus", `${d.lichter} an`, { id: "lichter_aus" });
-      zeile("⚙︎ Kacheln auswählen", "Geräte und Reihenfolge", "auswahl");
-      zeile("Vorschau", "Widget mittel", "vorschau");
-    } else zeile("Keine Verbindung", fehler, "neu");
-    zeile("⚙︎ Verbindung", "Adresse und Token", "verbindung");
-    await t.present();
-    if (!wahl) return;
-    try {
-      if (wahl === "auswahl") await auswahl(alle);
-      else if (wahl === "verbindung") await verbindung();
-      else if (wahl === "vorschau") await baueWidget(auswerten(alle), "medium").presentMedium();
-      else if (wahl.id) await ausfuehren(wahl.id);
-    } catch (e) { await hinweis("Fehler", e.message); }
-  }
+      for (const k of d.kacheln) zeile(k.name, k.status, () => ausfuehren(k.id));
+      if (d.lichter) zeile("Alle Lichter aus", `${d.lichter} an`, () => ausfuehren("lichter_aus"));
+      zeile("⚙︎ Kacheln auswählen", "Geräte und Reihenfolge", () => auswahl(alle));
+      zeile("Vorschau", "Widget mittel", () => { vorschau = true; }, true);
+    } else zeile("Keine Verbindung – erneut versuchen", fehler, async () => {});
+    zeile("⚙︎ Verbindung", "Adresse und Token", verbindung);
+  };
+  await laden();
+  zeichne();
+  await t.present();
+  if (laufend) await laufend;            // begonnene Aktion noch beenden
+  if (vorschau) await baueWidget(auswerten(alle), "medium").presentMedium();
 }
 
 // --- Start ---
@@ -386,8 +402,13 @@ if (config.runsInWidget) {
   const neu = !eingerichtet();
   if (!neu || await verbindung()) {
     const id = args.queryParameters && args.queryParameters.aktion;
-    if (!neu && id && id !== "menue") { try { await ausfuehren(id); } catch (e) { await hinweis("Fehler", e.message); } }
-    await menue();
+    if (!neu && id && id !== "menue") {  // Tipp auf eine Kachel: schalten, dann zurück zum Home-Bildschirm
+      try {
+        await ausfuehren(id);
+        schreiben(F_CACHE, auswerten(await ladeStatus()));
+        if (typeof App !== "undefined" && App.close) App.close();
+      } catch (e) { await hinweis("Fehler", e.message); }
+    } else await menue();
   }
 }
 Script.complete();
